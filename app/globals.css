@@ -1413,7 +1413,10 @@ table.booking-table { width: 100%; border-collapse: collapse; min-width: 760px; 
 .si-detail:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 /* ช่องรายละเอียด 2 ภาษา (ไทย | English) ข้างกัน */
 .si-detail-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-@media (max-width: 640px) { .si-detail-row { grid-template-columns: 1fr; } }
+/* ช่อง "การเตรียมตัวก่อนตรวจ" ต่อรายการ (ไทย | English) — กรอกแบบใดแสดงกล่องเขียวบนหน้าเว็บ */
+.si-prep-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.si-prep { font-size: 0.84rem; padding: 7px 12px; }
+@media (max-width: 640px) { .si-detail-row, .si-prep-row { grid-template-columns: 1fr; } }
 .btn-remove-item {
   background: #fee2e2;
   color: #991b1b;

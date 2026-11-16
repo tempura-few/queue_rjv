@@ -711,7 +711,7 @@ export default function AdminPage() {
       icon: s ? s.icon : "🩺", name: s ? s.name : "", desc: s ? s.desc : "", cap: s ? (s.capacity || 4) : 4,
       nameEn: s ? (s.nameEn || "") : "", descEn: s ? (s.descEn || "") : "",
       image: s ? (s.image || "") : "", category: s ? (s.category || "") : "",
-      items: s ? s.items.map((i) => ({ name: i.name, nameEn: i.nameEn || "", price: i.price, image: i.image || "", detail: i.detail || "", detailEn: i.detailEn || "" })) : [{ name: "", nameEn: "", price: 0, image: "", detail: "", detailEn: "" }],
+      items: s ? s.items.map((i) => ({ name: i.name, nameEn: i.nameEn || "", price: i.price, image: i.image || "", detail: i.detail || "", detailEn: i.detailEn || "", prep: i.prep || "", prepEn: i.prepEn || "" })) : [{ name: "", nameEn: "", price: 0, image: "", detail: "", detailEn: "", prep: "", prepEn: "" }],
       slotsWorking: s && Array.isArray(s.slots) ? [...s.slots] : null,
       slotMode: s && s.slotsByDay && Object.keys(s.slotsByDay).length ? "perDay" : "uniform",
       perDay: (() => { const base = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 0: [] };
@@ -741,7 +741,7 @@ export default function AdminPage() {
     if (m.id) {
       const s = list.find((x) => x.id === m.id);
       Object.assign(s, { icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, image, category, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode });
-      s.items = rows.map((r, idx) => ({ id: s.items[idx] ? s.items[idx].id : `${s.id}-it${idx}-${Date.now().toString(36)}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) }));
+      s.items = rows.map((r, idx) => ({ id: s.items[idx] ? s.items[idx].id : `${s.id}-it${idx}-${Date.now().toString(36)}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) }));
       if (mode !== "callback") {
         if (perDay) { s.slotsByDay = perDayObj; delete s.slots; }
         else { if (m.slotsWorking !== null) s.slots = [...m.slotsWorking]; else delete s.slots; delete s.slotsByDay; }
@@ -751,7 +751,7 @@ export default function AdminPage() {
       const id = "svc-" + Date.now().toString(36);
       list.push({
         id, icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, image, category, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode,
-        items: rows.map((r, idx) => ({ id: `${id}-${idx}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) })),
+        items: rows.map((r, idx) => ({ id: `${id}-${idx}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) })),
         ...(mode !== "callback"
           ? (perDay
             ? { slotsByDay: perDayObj }
@@ -2465,7 +2465,7 @@ export default function AdminPage() {
                         </div>
                         <div className="si-detail-row">
                           <textarea className="form-input si-detail" rows={2}
-                            placeholder="รายละเอียด (ไทย) เช่น สิ่งที่ได้ · การเตรียมตัว · ระยะเวลา · เงื่อนไข"
+                            placeholder="รายละเอียด (ไทย) เช่น สิ่งที่ได้ · ระยะเวลา · เงื่อนไข"
                             value={it.detail || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, detail: e.target.value } : x) })} />
                           <textarea className="form-input si-detail" rows={2}
@@ -2473,9 +2473,15 @@ export default function AdminPage() {
                             value={it.detailEn || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, detailEn: e.target.value } : x) })} />
                         </div>
+                        <div className="si-prep-row">
+                          <input className="form-input si-prep" placeholder="การเตรียมตัวก่อนตรวจ (ไทย) เช่น งดน้ำ-อาหาร 8-12 ชม. — เว้นว่างถ้าไม่มี" value={it.prep || ""}
+                            onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, prep: e.target.value } : x) })} />
+                          <input className="form-input si-prep" placeholder="Preparation (EN)" value={it.prepEn || ""}
+                            onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, prepEn: e.target.value } : x) })} />
+                        </div>
                       </div>
                     ))}
-                    <button className="btn btn-ghost btn-sm" type="button" style={{ marginTop: 4 }} onClick={() => setSvcModal({ ...svcModal, items: [...svcModal.items, { name: "", nameEn: "", price: 0, image: "", detail: "", detailEn: "" }] })}>+ เพิ่มรายการ</button>
+                    <button className="btn btn-ghost btn-sm" type="button" style={{ marginTop: 4 }} onClick={() => setSvcModal({ ...svcModal, items: [...svcModal.items, { name: "", nameEn: "", price: 0, image: "", detail: "", detailEn: "", prep: "", prepEn: "" }] })}>+ เพิ่มรายการ</button>
                   </div>
                 </div>
               </div>

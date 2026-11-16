@@ -11,8 +11,8 @@ import { useLang, fmtFull, tErr, pickSvc } from "@/lib/i18n.js";
 import { IconLock, IconWarn, IconPhone, IconMail, SvcIcon, ZoomIcon } from "@/components/Icon.js";
 
 // ---------- จัดรูปแบบ "รายละเอียดแพ็กเกจ" (ลิสต์รายการตรวจตามเว็บโรงพยาบาล) ----------
-// โครงสร้างข้อความ: บรรทัดแรก = กลุ่มเป้าหมาย · กลาง = รายการเรียงเลข "1. …" · บรรทัดสุดท้าย = การเตรียมตัว
-// แยกออกมาเพื่อแสดงเป็นลิสต์ ✓ สวย ๆ แทนข้อความธรรมดา (ถ้าไม่ใช่ลิสต์ แสดงข้อความตามเดิม)
+// โครงสร้างข้อความ: บรรทัดแรก = กลุ่มเป้าหมาย · ที่เหลือ = รายการเรียงเลข "1. …"
+// ส่วน "การเตรียมตัวก่อนตรวจ" เป็นฟิลด์แยก (prep) ตั้งค่ารายแพ็กเกจจากหลังบ้าน
 function parseDetail(detail) {
   const lines = String(detail || "").split("\n").map((s) => s.trim()).filter(Boolean);
   const items = lines.filter((l) => /^\d+[.)]\s/.test(l)).map((l) => l.replace(/^\d+[.)]\s*/, ""));
@@ -20,7 +20,6 @@ function parseDetail(detail) {
   return {
     target: !/^\d+[.)]\s/.test(lines[0]) ? lines[0] : null,
     items,
-    prep: !/^\d+[.)]\s/.test(lines[lines.length - 1]) ? lines[lines.length - 1] : null,
   };
 }
 
@@ -40,8 +39,8 @@ function DetailPreview({ detail, moreLabel }) {
   );
 }
 
-// ใน lightbox: ลิสต์ครบทุกข้อเป็นกริด 2 คอลัมน์ + กล่องเตือนการเตรียมตัวก่อนตรวจ
-function DetailFull({ detail, prepTitle }) {
+// ใน lightbox: ลิสต์ครบทุกข้อสูงตามรูป + กล่องเตือนการเตรียมตัวก่อนตรวจ (ถ้าแพ็กเกจนั้นตั้งไว้)
+function DetailFull({ detail, prep, prepTitle }) {
   const d = parseDetail(detail);
   if (d.text) return <p className="pkg-detail">{d.text}</p>;
   return (
@@ -50,13 +49,13 @@ function DetailFull({ detail, prepTitle }) {
       <ul className="pdl-items lb-grid">
         {d.items.map((it) => <li key={it}><span className="pdl-check">✓</span><span>{it}</span></li>)}
       </ul>
-      {d.prep && <div className="pdl-prep"><b>{prepTitle}: </b>{d.prep}</div>}
+      {prep && <div className="pdl-prep"><b>{prepTitle}: </b>{prep}</div>}
     </div>
   );
 }
 
 // ในกล่อง "แพ็กเกจที่เลือก" (ขั้น 2-3): ลิสต์ครบทุกข้อ — คอลัมน์ละไม่เกิน 5 ข้อ แล้วขยายไปข้าง ๆ (เหมือน lightbox)
-function DetailFlow({ detail, prepTitle }) {
+function DetailFlow({ detail, prep, prepTitle }) {
   const d = parseDetail(detail);
   if (d.text) return <p className="pkg-detail">{d.text}</p>;
   return (
@@ -65,7 +64,7 @@ function DetailFlow({ detail, prepTitle }) {
       <ul className="pdl-items pdl-flow">
         {d.items.map((it) => <li key={it}><span className="pdl-check">✓</span><span>{it}</span></li>)}
       </ul>
-      {d.prep && <div className="pdl-prep"><b>{prepTitle}: </b>{d.prep}</div>}
+      {prep && <div className="pdl-prep"><b>{prepTitle}: </b>{prep}</div>}
     </div>
   );
 }
@@ -315,7 +314,7 @@ export default function BookingPage() {
           cards.push({
             key: s.id + ":" + it.id, serviceId: s.id, itemId: it.id,
             svcName: svcName(s), cat, name: pickSvc(lang, it.name, it.nameEn),
-            price: it.price, hasImage: !!it.hasImage, image: it.image, detail: pickSvc(lang, it.detail, it.detailEn) || "", icon: s.icon,
+            price: it.price, hasImage: !!it.hasImage, image: it.image, detail: pickSvc(lang, it.detail, it.detailEn) || "", prep: pickSvc(lang, it.prep, it.prepEn) || "", icon: s.icon,
           });
         }
       } else {
@@ -410,6 +409,7 @@ export default function BookingPage() {
   const sumName = item ? pickSvc(lang, item.name, item.nameEn) : (service ? svcName(service) : "");
   const sumPrice = item ? item.price : null;
   const sumDetail = (item && pickSvc(lang, item.detail, item.detailEn)) || "";
+  const sumPrep = (item && pickSvc(lang, item.prep, item.prepEn)) || "";
   const selectedSummary = service ? (
     <div className="sel-summary-wrap">
       <span className="sel-summary-label">{L.selPkg}</span>
@@ -421,7 +421,7 @@ export default function BookingPage() {
           <span className="pkg-tag">{svcName(service)}</span>
           <h4>{sumName}</h4>
           {sumPrice != null && Number(sumPrice) > 0 && <span className="pkg-price">฿{Number(sumPrice).toLocaleString("th-TH")}</span>}
-          {sumDetail && <DetailFlow detail={sumDetail} prepTitle={L.prepTitle} />}
+          {sumDetail && <DetailFlow detail={sumDetail} prep={sumPrep} prepTitle={L.prepTitle} />}
         </div>
       </div>
     </div>
@@ -474,7 +474,7 @@ export default function BookingPage() {
                   if (c.itemId != null) pickItem(c.serviceId, c.itemId); else pickService(c.serviceId);
                   setStep(2); window.scrollTo({ top: 0, behavior: "smooth" });
                 };
-                const openDetail = () => setLightbox({ src: imgSrc, name: c.name, detail: c.detail });
+                const openDetail = () => setLightbox({ src: imgSrc, name: c.name, detail: c.detail, prep: c.prep });
                 const onCard = c.hasImage ? openDetail : doSelect;
                 return (
                   <div key={c.key} role="button" tabIndex={0}
@@ -605,7 +605,7 @@ export default function BookingPage() {
             {(lightbox.name || lightbox.detail) && (
               <div className="lightbox-info">
                 {lightbox.name && <h3>{lightbox.name}</h3>}
-                {lightbox.detail && <DetailFull detail={lightbox.detail} prepTitle={L.prepTitle} />}
+                {lightbox.detail && <DetailFull detail={lightbox.detail} prep={lightbox.prep} prepTitle={L.prepTitle} />}
               </div>
             )}
           </div>
