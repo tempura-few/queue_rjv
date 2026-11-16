@@ -20,6 +20,11 @@ const nextConfig = {
       // (ยกเว้น /_next/static ที่ชื่อไฟล์เป็น hash เปลี่ยนทุก build → แคชยาวปลอดภัย ตามหลัง catch-all เพื่อ override)
       { source: "/:path*", headers: [...common, noStore] },
       { source: "/_next/static/:path*", headers: [...common, { key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // โหมด dev: ชื่อไฟล์ JS/CSS ไม่มี hash (URL เดิมทุกครั้งที่แก้โค้ด) เบราว์เซอร์จึงชอบเอาของเก่าจากแคชมาโชว์
+      // สั่ง no-store เฉพาะ dev กันปัญหานี้ (production ใช้ชื่อไฟล์ hash + กฎด้านบนอยู่แล้ว)
+      ...(process.env.NODE_ENV === "development"
+        ? [{ source: "/_next/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] }]
+        : []),
       // หน้าหลังบ้าน/ล็อกอิน: ห้ามฝัง iframe เด็ดขาด (clickjacking) — หน้าอื่นไม่ใส่ X-Frame-Options รองรับโหมด embed (?embed=1)
       { source: "/admin", headers: [...common, noStore, { key: "X-Frame-Options", value: "DENY" }] },
       { source: "/login", headers: [...common, noStore, { key: "X-Frame-Options", value: "DENY" }] },
