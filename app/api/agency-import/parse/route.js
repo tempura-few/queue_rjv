@@ -23,7 +23,7 @@ export async function POST(request) {
   const rows = core.analyzeImportRows(raws).map((a) => ({
     row: a.row, ok: a.ok, error: a.error, raw: raws.find((r) => r.rowNo === a.row),
     date: a.date || "", time: a.time || "", service: a.serviceName || "", item: a.itemId || "",
-    name: a.name || "", phone: a.phone || "", email: a.email || "", rights: a.ok ? a.rights : "", note: a.ok ? a.note : "",
+    name: a.name || "", phone: a.phone || "", email: a.email || "", note: a.ok ? a.note : "",
   }));
   await core.audit(user, "agency_import_parse", `${body.filename || "?"} — ตรวจ ${rows.length} แถว`);
   return NextResponse.json({ rows, total: rows.length });

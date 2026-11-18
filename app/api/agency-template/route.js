@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function GET() {
   await core.ensureInit();
   const buf = core.xlsxlite.buildTemplate({
-    services: core.db.services, slots: core.db.slots, rights: core.RIGHTS_WHITELIST,
+    services: core.db.services, slots: core.db.slots,
     exampleDate: core.datePlus(2), exampleTime: core.db.slots[0] || "09:00",
   });
   return new NextResponse(buf, {

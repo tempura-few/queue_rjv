@@ -20,7 +20,7 @@ export async function POST(request) {
     .filter((r) => r && typeof r === "object")
     .map((r, i) => ({ rowNo: Number(r.rowNo) || i + 2, date: String(r.date || ""), time: String(r.time || ""),
       service: String(r.service || ""), item: String(r.item || ""), name: String(r.name || ""),
-      phone: String(r.phone || ""), email: String(r.email || ""), rights: String(r.rights || ""), note: String(r.note || "").slice(0, 200) }))
+      phone: String(r.phone || ""), email: String(r.email || ""), note: String(r.note || "").slice(0, 200) }))
     .slice(0, core.IMPORT_MAX_ROWS);
   if (!raws.length) return NextResponse.json({ error: "ไม่มีรายการที่จะนำเข้า" }, { status: 400 });
   const analyzed = core.analyzeImportRows(raws);
@@ -29,7 +29,7 @@ export async function POST(request) {
     if (!a.ok) { skipped.push({ row: a.row, name: a.name, error: a.error }); continue; }
     const res2 = core.createBooking(user, {
       serviceId: a.serviceId, itemId: a.itemId, date: a.date, time: a.time,
-      name: a.name, phone: a.phone || "0900000000", email: a.email || undefined, rights: a.rights,
+      name: a.name, phone: a.phone || "0900000000", email: a.email || undefined,
       agencyCode, source: "agency",
       note: a.note || `นำเข้าจากไฟล์โดยตัวแทน ${agencyCode}`,
       status: "confirmed",

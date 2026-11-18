@@ -54,8 +54,21 @@ function DetailFull({ detail, prep, prepTitle }) {
   );
 }
 
-// ในกล่อง "แพ็กเกจที่เลือก" (ขั้น 2-3): ลิสต์ครบทุกข้อ — คอลัมน์ละไม่เกิน 5 ข้อ แล้วขยายไปข้าง ๆ (เหมือน lightbox)
-function DetailFlow({ detail, prep, prepTitle }) {
+// ในกล่อง "แพ็กเกจที่เลือก" (ขั้น 2-3): ย่อไว้ กด "รายละเอียดการตรวจ" ค่อยกางลิสต์ครบทุกข้อ + กล่องเตือนเตรียมตัว
+function DetailFlow({ detail, prep, prepTitle, openLabel, closeLabel }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="pkg-detail-coll">
+      <button type="button" className="pkg-detail-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{open ? closeLabel : openLabel}</span>
+        <span className="pdt-chev">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && <DetailFlowBody detail={detail} prep={prep} prepTitle={prepTitle} />}
+    </div>
+  );
+}
+
+function DetailFlowBody({ detail, prep, prepTitle }) {
   const d = parseDetail(detail);
   if (d.text) return <p className="pkg-detail">{d.text}</p>;
   return (
@@ -80,7 +93,7 @@ const T = {
     subSlot: "กรอกข้อมูล 3 ขั้นตอน ใช้เวลาไม่ถึง 1 นาที",
     s1h2: "เลือกบริการที่ต้องการ", s1hint: "กดการ์ดเพื่อดูรายละเอียด · กดปุ่ม \"เลือก\" เพื่อจองคิว", itemLabel: "รายการ",
     catAll: "ทั้งหมด", pkgCount: (n) => `รวม ${n} รายการ`, zoomHint: "ดูรูปใหญ่", select: "เลือก",
-    moreItems: (n) => `+ อีก ${n} รายการ (กดดูรูปใหญ่)`, prepTitle: "การเตรียมตัวก่อนตรวจ",
+    moreItems: (n) => `+ อีก ${n} รายการ (กดดูรูปใหญ่)`, prepTitle: "การเตรียมตัวก่อนตรวจ", detailOpen: "ดูรายละเอียดการตรวจ", detailClose: "ซ่อนรายละเอียดการตรวจ",
     s2h2: "เลือกวันและเวลา", s2hint: "เลือกวันที่สะดวก แล้วเลือกช่วงเวลาที่ยังว่าง", dateLabel: "เลือกวันนัด", selPkg: "แพ็กเกจที่เลือก",
     datePicked: "วันที่เลือก: ", dateRange: "เลือกได้ตั้งแต่วันนี้จนถึงอีก ",
     dateRangeSuffix: " วันข้างหน้า",
@@ -96,14 +109,14 @@ const T = {
     fContact: "ช่องทางการติดต่อ", fContactPh: "0812345678 / +959… หรือ name@email.com",
     fContactErr: "กรุณากรอกเบอร์โทรหรืออีเมลให้ถูกต้อง เช่น 0812345678, +959… หรือ name@email.com",
     fContactHint: "ใส่เบอร์โทรหรืออีเมลก็ได้ — โรงพยาบาลจะใช้ช่องทางนี้ติดต่อยืนยัน/กลับหาท่าน",
-    fRights: "สิทธิการรักษา", fNote: "หมายเหตุ (ถ้ามี)", fNotePh: "เช่น ต้องการล่ามภาษาพม่า",
+    fNote: "หมายเหตุ (ถ้ามี)", fNotePh: "เช่น ต้องการล่ามภาษาพม่า",
     consent: <>ข้าพเจ้ายินยอมให้ทางโรงพยาบาลเก็บและใช้ข้อมูลข้างต้น เพื่อการจัดคิวรับบริการและการติดต่อยืนยันนัดเท่านั้น ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล (PDPA){" "}</>,
     readMore: "อ่านต่อ", consentErr: "กรุณาติ๊กยินยอมการเก็บข้อมูลก่อนจอง",
     back: "← ย้อนกลับ", next: "ถัดไป", busy: "กำลังบันทึก…", confirm: "ยืนยันการจอง ✓", sendCb: "ส่งคำขอ ✓",
     pdpaTitle: "การคุ้มครองข้อมูลส่วนบุคคล (PDPA)", pdpaSub: "รายละเอียดการเก็บและใช้ข้อมูลของท่านในระบบจองคิวนี้", pdpaClose: "เข้าใจแล้ว ปิดหน้าต่าง",
     pdpa: [
       ["1. ผู้ควบคุมข้อมูล: ", null],
-      ["2. ข้อมูลที่เก็บ: ", "ชื่อ–นามสกุล เบอร์โทรศัพท์ อีเมล (ถ้ากรอก) สิทธิการรักษา บริการและวัน–เวลาที่เลือก และหมายเหตุที่ท่านแจ้ง"],
+      ["2. ข้อมูลที่เก็บ: ", "ชื่อ–นามสกุล เบอร์โทรศัพท์ อีเมล (ถ้ากรอก) บริการและวัน–เวลาที่เลือก และหมายเหตุที่ท่านแจ้ง"],
       ["3. วัตถุประสงค์: ", "เพื่อการจัดคิวการรับบริการและการติดต่อยืนยันนัดเท่านั้น"],
       ["4. ระยะเวลาเก็บรักษา: ", "เท่าที่จำเป็นเพื่อวัตถุประสงค์ข้างต้น"],
       ["5. การเปิดเผยข้อมูล: ", "เข้าถึงได้เฉพาะเจ้าหน้าที่ที่เกี่ยวข้องกับการจัดคิวเท่านั้น และจะไม่เปิดเผยแก่บุคคลภายนอก เว้นแต่ตามที่กฎหมายกำหนด"],
@@ -119,7 +132,7 @@ const T = {
     subSlot: "3 quick steps — takes less than a minute",
     s1h2: "Choose a service", s1hint: "Tap a card to view details · press \"Select\" to book", itemLabel: "Item",
     catAll: "All", pkgCount: (n) => `${n} items included`, zoomHint: "View larger", select: "Select",
-    moreItems: (n) => `+ ${n} more items (tap to view)`, prepTitle: "Preparation",
+    moreItems: (n) => `+ ${n} more items (tap to view)`, prepTitle: "Preparation", detailOpen: "View check details", detailClose: "Hide check details",
     s2h2: "Choose date & time", s2hint: "Pick a convenient date, then choose an available time", dateLabel: "Appointment date", selPkg: "Selected package",
     datePicked: "Selected: ", dateRange: "You can book from today up to ",
     dateRangeSuffix: " days ahead",
@@ -135,14 +148,14 @@ const T = {
     fContact: "Contact", fContactPh: "0812345678 / +959… or name@email.com",
     fContactErr: "Please enter a valid phone number or email, e.g. 0812345678, +959… or name@email.com",
     fContactHint: "Phone or email — the hospital will use it to confirm or reach you",
-    fRights: "Payment / coverage", fNote: "Note (optional)", fNotePh: "e.g. need a Burmese interpreter",
+    fNote: "Note (optional)", fNotePh: "e.g. need a Burmese interpreter",
     consent: <>I consent to the hospital collecting and using the information above solely for queue management and appointment confirmation, in accordance with the Personal Data Protection Act (PDPA).{" "}</>,
     readMore: "Read more", consentErr: "Please tick the consent box before booking",
     back: "← Back", next: "Next", busy: "Saving…", confirm: "Confirm booking ✓", sendCb: "Send request ✓",
     pdpaTitle: "Personal Data Protection (PDPA)", pdpaSub: "How your data is collected and used in this booking system", pdpaClose: "I understand — close",
     pdpa: [
       ["1. Data controller: ", null],
-      ["2. Data collected: ", "full name, phone number, email (if provided), payment/coverage, chosen service, date and time, and any note you provide"],
+      ["2. Data collected: ", "full name, phone number, email (if provided), chosen service, date and time, and any note you provide"],
       ["3. Purpose: ", "queue management and appointment confirmation only"],
       ["4. Retention: ", "as long as necessary for the purposes above"],
       ["5. Disclosure: ", "accessible only to staff involved in queue management; not disclosed to outside parties except as required by law"],
@@ -158,7 +171,7 @@ const T = {
     subSlot: "အဆင့် ၃ ဆင့်ဖြင့် ဖြည့်ပါ — ၁ မိနစ်လည်း မကျော်ပါ",
     s1h2: "လိုအပ်သော ဝန်ဆောင်မှုကို ရွေးပါ", s1hint: "ကတ်ကို နှိပ်၍ အသေးစိတ်ကြည့်ပါ · \"ရွေးရန်\" ခလုတ်ဖြင့် စာရင်းသွင်းပါ", itemLabel: "အကြောင်းအရာ",
     catAll: "အားလုံး", pkgCount: (n) => `${n} များ ပါဝင်သည်`, zoomHint: "ပုံကြီးကြည့်ရန်", select: "ရွေးရန်",
-    moreItems: (n) => `+ နောက်ထပ် ${n} များ`, prepTitle: "ပြင်ဆင်ရန်",
+    moreItems: (n) => `+ နောက်ထပ် ${n} များ`, prepTitle: "ပြင်ဆင်ရန်", detailOpen: "စစ်ဆေးမှုအသေးစိတ်ကို ကြည့်ရန်", detailClose: "ဝှက်ရန်",
     s2h2: "ရက်စွဲနှင့် အချိန် ရွေးပါ", s2hint: "သင့်ကို အဆင်ပြေသော ရက်စွဲကို ရွေးပြီး ကျန်ရှိနေသော အချိန်ကို ရွေးပါ", dateLabel: "သွားရောက်မည့် ရက်စွဲ", selPkg: "ရွေးထားသော ပက်ကေ့ချ်",
     datePicked: "ရွေးချယ်ထားသော ရက်စွဲ: ", dateRange: "ယနေ့မှစ၍ ",
     dateRangeSuffix: " ရက်အတွင်း ရွေးနိုင်သည်",
@@ -174,7 +187,7 @@ const T = {
     fContact: "ဆက်သွယ်ရန်", fContactPh: "0812345678 / +959… သို့ name@email.com",
     fContactErr: "ဖုန်းနံပါတ် သို့မဟုတ် အီးမေးလ် မှန်ကန်စွာ ရိုက်ထည့်ပါ — ဥပမာ 0812345678, +959… သို့ name@email.com",
     fContactHint: "ဖုန်း သို့မဟုတ် အီးမေးလ် — ဆေးရုံမှ ဤနေရာဖြင့် အတည်ပြု/ပြန်ဆက်သွယ်ပါမည်",
-    fRights: "ကုသခံခွင့် အမျိုးအစား", fNote: "မှတ်ချက် (ရှိလျှင်)", fNotePh: "ဥပမာ မြန်မာစကားပြန် လိုအပ်သည်",
+    fNote: "မှတ်ချက် (ရှိလျှင်)", fNotePh: "ဥပမာ မြန်မာစကားပြန် လိုအပ်သည်",
     consent: <>ကျွန်ုပ်သည် အထက်ပါ အချက်အလက်များကို အမှတ်စဉ် စီမံခန့်ခွဲမှုနှင့် ရက်ချိန်းအတည်ပြုခြင်းအတွက်သာ ဆေးရုံမှ စုဆောင်း အသုံးပြုခွင့်ပြုသည် — ပုဂ္ဂလိကအချက်အလက် ကာကွယ်ရေး ဥပဒေ (PDPA) အရ{" "}</>,
     readMore: "ပိုမိုဖတ်ရှိရန်", consentErr: "ကျေးဇူးပြု၍ သဘောတူညီမှုကို ရွေးချယ်ပါ",
     back: "← နောက်သို့", next: "ရှေ့သို့", busy: "သိမ်းဆည်းနေသည်…", confirm: "စာရင်းသွင်းမှု အတည်ပြုပါ ✓", sendCb: "တောင်းဆိုမှု ပို့ပါ ✓",
@@ -421,7 +434,7 @@ export default function BookingPage() {
           <span className="pkg-tag">{svcName(service)}</span>
           <h4>{sumName}</h4>
           {sumPrice != null && Number(sumPrice) > 0 && <span className="pkg-price">฿{Number(sumPrice).toLocaleString("th-TH")}</span>}
-          {sumDetail && <DetailFlow detail={sumDetail} prep={sumPrep} prepTitle={L.prepTitle} />}
+          {sumDetail && <DetailFlow detail={sumDetail} prep={sumPrep} prepTitle={L.prepTitle} openLabel={L.detailOpen} closeLabel={L.detailClose} />}
         </div>
       </div>
     </div>

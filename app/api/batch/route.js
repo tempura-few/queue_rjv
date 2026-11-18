@@ -12,7 +12,7 @@ export async function POST(request) {
   if (!core.can(user.role, "agency.manage") && !core.isAgency(user)) return NextResponse.json({ error: "รับคิวเป็นชุด — เฉพาะฝ่ายขาย ผู้ดูแลระบบ และบัญชีตัวแทน" }, { status: 403 });
   const body = await request.json().catch(() => ({}));
   const rows = (Array.isArray(body.rows) ? body.rows : [])
-    .map((r) => ({ name: String(r.name || "").trim(), phone: String(r.phone || "").trim(), email: String(r.email || "").trim() }))
+    .map((r) => ({ name: String(r.name || "").trim(), phone: String(r.phone || "").trim(), email: String(r.email || "").trim(), note: String(r.note || "").trim() }))
     .filter((r) => r.name);
   if (!rows.length) return NextResponse.json({ error: "ต้องมีรายชื่ออย่างน้อย 1 คน" }, { status: 400 });
   const agencyCode = core.isAgency(user)
@@ -27,9 +27,13 @@ export async function POST(request) {
   const made = [];
   for (const r of rows) {
     const res2 = core.createBooking(user, {
-      serviceId: body.serviceId, itemId: s.items && s.items.length ? s.items[0].id : undefined, date: body.date, time: body.time,
-      name: r.name, phone: r.phone || "0900000000", email: r.email || undefined, rights: body.rights,
-      agencyCode, source: "agency", note: `รับเป็นชุดจากตัวแทน ${agencyCode}`,
+      serviceId: body.serviceId,
+      // แพ็กเกจที่เจ้าหน้าที่เลือก (ถ้าไม่ส่ง/ไม่ถูกต้องตามรายการของบริการนี้ = ใช้ตัวแรกเหมือนพฤติกรรมเดิม)
+      itemId: (s.items || []).some((i) => i.id === body.itemId) ? body.itemId : (s.items && s.items.length ? s.items[0].id : undefined),
+      date: body.date, time: body.time,
+      name: r.name, phone: r.phone || "0900000000", email: r.email || undefined,
+      // หมายเหตุ: รายบุคคล > ร่วมกับทั้งชุด > ค่าที่ระบบสร้าง
+      agencyCode, source: "agency", note: r.note || String(body.note || "").trim() || `รับเป็นชุดจากตัวแทน ${agencyCode}`,
       status: "confirmed",
     }, { consentVia: "staff" }); // PDPA: เจ้าหน้าที่/ตัวแทนรับยินยอมจากผู้ป่วยแล้วก่อนบันทึกลงระบบ
     if (!res2.ok) return NextResponse.json({ error: `บันทึกไม่สำเร็จ (รายชื่อ ${r.name}): ${res2.error}` }, { status: res2.status });

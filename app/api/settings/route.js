@@ -41,19 +41,7 @@ export async function PUT(request) {
     parts.push(`เก็บข้อมูลการจอง ${core.db.settings.retentionDays} วัน (PDPA)`);
   }
 
-  if (body.rights !== undefined) {
-    // สิทธิการรักษา: อาร์เรย์ [{th, en}] — th ต้องไม่ว่างและไม่ซ้ำ, en เว้นว่างได้ (สูงสุด 30 รายการ)
-    const rows = Array.isArray(body.rights) ? body.rights : [];
-    const cleaned = rows
-      .map((r) => ({ th: String((r && r.th) || "").trim().slice(0, 60), en: String((r && r.en) || "").trim().slice(0, 60) }))
-      .filter((r) => r.th);
-    if (!cleaned.length || cleaned.length > 30)
-      return NextResponse.json({ error: "สิทธิการรักษาต้องมีอย่างน้อย 1 รายการ (ไม่เกิน 30)" }, { status: 400 });
-    if (new Set(cleaned.map((r) => r.th)).size !== cleaned.length)
-      return NextResponse.json({ error: "ชื่อสิทธิการรักษา (ไทย) ซ้ำกัน กรุณาตรวจอีกครั้ง" }, { status: 400 });
-    core.db.settings.rights = cleaned;
-    parts.push(`สิทธิการรักษา ${cleaned.length} รายการ`);
-  }
+  // "สิทธิการรักษา" เลิกใช้ทั้งระบบ — ไม่รับ settings คีย์นี้แล้ว (ค่าเก่าในฐานข้อมูลคงไว้แต่ไม่ถูกอ่าน)
 
   if (body.channels !== undefined) {
     // ช่องทางผู้ป่วย (master data): อาร์เรย์ชื่อช่องทาง — ตัดช่องว่าง/ลบซ้ำ (สูงสุด 30 รายการ, ชื่อไม่เกิน 40 ตัวอักษร)

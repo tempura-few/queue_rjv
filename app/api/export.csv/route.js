@@ -39,14 +39,14 @@ export async function GET(request) {
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return `"${s.replaceAll('"', '""')}"`;
   };
-  const csv = "\uFEFF" + ["เวลา", "คิวที่", "รหัส", "ชื่อ", "เบอร์โทร", "อีเมล", "บริการ", "รายการ", "แหล่งจอง", "ช่องทาง", "ตัวแทน", "สิทธิ์", "สถานะ", "หมายเหตุ", "จองเมื่อ"].join(",") + "\n" +
+  const csv = "\uFEFF" + ["เวลา", "คิวที่", "รหัส", "ชื่อ", "เบอร์โทร", "อีเมล", "บริการ", "รายการ", "แหล่งจอง", "ช่องทาง", "ตัวแทน", "สถานะ", "หมายเหตุ", "จองเมื่อ"].join(",") + "\n" +
     rows.map((b) => {
       const s = core.svc(b.serviceId) || { name: "บริการที่ถูกลบ" };
       const item = (s.items || []).find((i) => i.id === b.itemId);
       const st = { pending: "รอยืนยัน", confirmed: "ยืนยันแล้ว", cancelled: "ยกเลิก", noshow: "ไม่มาตามนัด" }[b.status] || b.status;
       // วันที่ทำการจอง (สร้างรายการ) เวลาไทย — คนละอย่างกับวันที่นัด
       const made = b.createdAt ? new Date(b.createdAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "";
-      return [b.time, b.qno, b.code, b.name, b.phone, b.email || "", s.name, item ? item.name : "", { online: "Website", walkin: "Online", agency: "ตัวแทน", callback: "รอนัดหมาย" }[b.source] || b.source, b.channel || "", b.agencyCode || "", b.rights, st, b.note, made].map(esc2).join(",");
+      return [b.time, b.qno, b.code, b.name, b.phone, b.email || "", s.name, item ? item.name : "", { online: "Website", walkin: "Online", agency: "ตัวแทน", callback: "รอนัดหมาย" }[b.source] || b.source, b.channel || "", b.agencyCode || "", st, b.note, made].map(esc2).join(",");
     }).join("\n");
   await core.audit(user, "export_csv", label);
   const fname = sp.get("all") === "1" ? "queue-all.csv" : (from || to) ? `queue-${from || "start"}-to-${to || "now"}.csv` : `queue-${date || core.todayISO()}.csv`;

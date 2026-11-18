@@ -15,6 +15,7 @@ const ACT = {
   agency_import: "นำเข้าคิวจากไฟล์ (ตัวแทน)", agency_import_parse: "ตรวจไฟล์นำเข้า", settings_update: "แก้ไขค่าตั้ง",
   user_create: "เพิ่มผู้ใช้", user_update: "แก้ไขผู้ใช้", user_delete: "ลบผู้ใช้",
   callback_request: "คำขอรอนัดหมาย", pii_reveal: "เปิดดูเบอร์/อีเมลผู้ป่วย", booking_erase: "ลบข้อมูลผู้ป่วย (PDPA)",
+  note_edit: "แก้ไขหมายเหตุ",
   retention_purge: "ล้างข้อมูลเก่าอัตโนมัติ", agencies_update: "แก้ไข master data ตัวแทน", agencies_seed: "สร้าง master data ตัวแทน",
 };
 const roleLabel = (r) => (ROLES[r] ? ROLES[r].label : r);
@@ -22,7 +23,7 @@ import {
   SvcIcon, SVC_ICONS, StethoscopeIcon, IconQueue, IconCalendar, IconPhone, IconPhoneAlt, IconAgency,
   IconReport, IconHistory, IconSettings, IconUsers, IconBox, IconImport, IconPlus, IconLogout,
   IconUser, IconCsv, IconGlobe, IconWalkin, IconFolder, IconCheck, IconSearch, IconRefresh,
-  IconKey, IconClock, IconTrash, IconCard, IconMegaphone, IconTrend, IconFire, IconWarn,
+  IconKey, IconClock, IconTrash, IconMegaphone, IconTrend, IconFire, IconWarn,
   IconInfo, IconPencil, IconExcel, IconNote, IconEye,
 } from "@/components/Icon.js";
 const DAY_LABELS_FULL = { 1: "จันทร์", 2: "อังคาร", 3: "พุธ", 4: "พฤหัสบดี", 5: "ศุกร์", 6: "เสาร์", 0: "อาทิตย์" };
@@ -69,7 +70,7 @@ function Modal({ show, children, onClose, wide }) {
   if (!show) return null;
   return (
     <div className={"modal-overlay" + (show ? " show" : "")} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box" style={wide ? { maxWidth: 840 } : undefined}>{children}</div>
+      <div className={"modal-box" + (wide ? " modal-wide" : "")}>{children}</div>
     </div>
   );
 }
@@ -114,14 +115,10 @@ export default function AdminPage() {
   const [retentionVal, setRetentionVal] = useState(365);
   const [retentionOrig, setRetentionOrig] = useState(365);
   const [retentionMsg, setRetentionMsg] = useState("");
-  // สิทธิการรักษา (Payment / coverage) — rightsCfg = ค่าที่ใช้จริงตามค่าตั้ง, rightsEdit = ฉบับแก้ไขในหน้าตั้งค่า
-  const [rightsCfg, setRightsCfg] = useState([]);
   // ช่องทางผู้ป่วย (master data) — chCfg = ที่ใช้จริง, chEdit = ฉบับแก้ไขในหน้าตั้งค่า
   const [chCfg, setChCfg] = useState([]);
   const [chEdit, setChEdit] = useState([]);
   const [chMsg, setChMsg] = useState("");
-  const [rightsEdit, setRightsEdit] = useState([]);
-  const [rightsMsg, setRightsMsg] = useState("");
   // เงื่อนไขแท็บ "นัดที่กำลังจะถึง" (โหลดจาก /api/config — บันทึกผ่าน /api/settings)
   const [upCfg, setUpCfg] = useState({ days: 7, includeToday: false, includeNoshow: true });
   const [upCfgOrig, setUpCfgOrig] = useState({ days: 7, includeToday: false, includeNoshow: true });
@@ -129,8 +126,8 @@ export default function AdminPage() {
   // ขั้นยืนยันก่อนเอาค่าตั้งใหม่ไปใช้จริง: { title, changes: [{label, from, to}], action }
   const [confirmSet, setConfirmSet] = useState(null);
   // โมดัลต่าง ๆ
-  const [walkin, setWalkin] = useState(null); // {name,phone,service,time,times,rights,agency,loading}
-  const [batch, setBatch] = useState(null); // {agency,service,date,time,times,rights,names}
+  const [walkin, setWalkin] = useState(null); // {name,phone,service,time,times,note,agency,loading}
+  const [batch, setBatch] = useState(null); // {agency,service,date,time,times,note,names}
   const [imp, setImp] = useState(null); // {agency, rows, busy}
   const [resched, setResched] = useState(null); // {code,info,date,time,times,err}
   const [cbSched, setCbSched] = useState(null); // นัดเวลาให้คำขอรอนัดหมาย: {code,info,slots,date,time,err}
@@ -139,10 +136,12 @@ export default function AdminPage() {
   const [svcModal, setSvcModal] = useState(null); // {id,icon,name,desc,cap,items,slotsWorking,days}
   // popup รายละเอียดผู้จอง — เปิดจากการคลิกแถวในตารางคิวรายวัน (นอกคอลัมน์ "จัดการ")
   const [detail, setDetail] = useState(null);
+  // แก้ "หมายเหตุ" ของคิวที่จองมาแล้วใน popup — { value, busy, err } (null = แสดงข้อความอย่างเดียว)
+  const [noteEdit, setNoteEdit] = useState(null);
   // PDPA: เบอร์/อีเมลที่ "เปิดดูค่าเต็ม" รายรายการ — server ส่งค่าปิดบังมาทุกรายการ
   // เจ้าหน้าที่กด 👁 เพื่อ reveal → เรียก /api/bookings/[code]/reveal ซึ่งบันทึก audit ทุกครั้งที่เปิดดู
   const [revealed, setRevealed] = useState({});
-  // โมดัลตัวแทนจองคิวลูกค้าเอง (role agency) — {name,contact,service,date,time,times,rights,note}
+  // โมดัลตัวแทนจองคิวลูกค้าเอง (role agency) — {name,contact,service,date,time,times,note}
   // แท็บ "ปฏิทินว่าง" — ภาพรวมที่นั่งคงเหลือรายเดือนของทุกบริการ
   const [calMonth, setCalMonth] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); });
   const [calData, setCalData] = useState(null);
@@ -167,6 +166,26 @@ export default function AdminPage() {
   const phoneShow = (b) => (revealed[b.code] ? (revealed[b.code].phone || "") : (b.phone || ""));
   const emailShow = (b) => (revealed[b.code] ? (revealed[b.code].email || "") : (b.email || ""));
   const contactShow = (b) => { const p = phoneShow(b); return p && p !== "-" ? p : emailShow(b) ? "✉ " + emailShow(b) : "ไม่มีช่องทางติดต่อ"; };
+  // คอลัมน์หมายเหตุ (แทน "สิทธิ์" ที่ถอดออกทั้งระบบ) — ตัดสั้นในตาราง, hover/สัมผัสเห็นเต็มผ่าน title
+  const noteCell = (note) => {
+    const n = String(note || "").trim();
+    if (!n) return <span className="note-cell-empty">—</span>;
+    const short = n.length > 30 ? n.slice(0, 30) + "…" : n;
+    return <span title={n} className="note-cell"><IconNote /> {short}</span>;
+  };
+  // dropdown "แพ็กเกจ" (รายการย่อย) ที่ใช้ร่วมกันทุกโมดัลที่ลงคิว/กำหนดเวลาใหม่
+  // บริการที่ไม่มีรายการย่อย → คืน null (จองได้เลยตามพฤติกรรมเดิม) · ค่าเริ่มต้น = รายการแรก
+  const itemSelect = (serviceId, value, set) => {
+    const items = (svc(serviceId).items || []);
+    if (!items.length) return null;
+    return (
+      <div className="form-field"><label>แพ็กเกจ *</label>
+        <select className="form-select" value={value || items[0].id} onChange={(e) => set(e.target.value)}>
+          {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+        </select>
+      </div>
+    );
+  };
   async function revealContact(code) {
     if (revealed[code]) return;
     try { const r = await api(`/api/bookings/${code}/reveal`); setRevealed((m) => ({ ...m, [code]: r })); }
@@ -188,6 +207,21 @@ export default function AdminPage() {
       if (tab === "upcoming") fetchUpcomingPage(upcoming.page, upcoming.size);
       alert("ลบข้อมูลส่วนบุคคลแล้ว ✓ (ดูรายละเอียดในประวัติการใช้งาน)");
     } catch (e) { alert(e.message); }
+  }
+
+  // แก้หมายเหตุของคิวที่จองมาแล้ว (เขียนทับ) — บันทึกแล้วปรับทั้ง popup และตารางให้เห็นผลทันที
+  async function saveNote() {
+    if (!detail || !noteEdit) return;
+    setNoteEdit((v) => ({ ...v, busy: true, err: "" }));
+    try {
+      const { booking } = await api("/api/bookings/" + detail.code, { method: "PATCH", body: JSON.stringify({ note: noteEdit.value.trim() }) });
+      setDetail((d) => (d && d.code === booking.code ? { ...d, note: booking.note || "" } : d));
+      setNoteEdit(null);
+      fetchQueuePage(queue.page, queue.size);
+      fetchUpcomingPage(upcoming.page, upcoming.size);
+    } catch (e) {
+      setNoteEdit((v) => (v ? { ...v, busy: false, err: e.message } : v));
+    }
   }
   // ปฏิทินในโมดัลเจ้าหน้าที่ (คิวชุด/เลื่อนนัด/นัดคำขอรอนัดหมาย) ปิดวันที่บริการนั้นไม่เปิด
   const dayDisabled = useCallback((serviceId) => (d) => !svcDays(getService(services, serviceId)).includes(d.getDay()), [services]);
@@ -216,12 +250,11 @@ export default function AdminPage() {
       api("/api/agencies").then(({ agencies: ag }) => setAgencies(ag)).catch(() => {}); // ครั้งแรกจะ seed จาก config + โค้ดที่พบในคิวให้อัตโนมัติ
       setServices(a.services);
       setGlobalSlots(b.slots);
-      api("/api/config").then(({ daysAhead, upcoming, rights, channels, retentionDays }) => {
+      api("/api/config").then(({ daysAhead, upcoming, channels, retentionDays }) => {
         setDaysAheadVal(daysAhead);
         setDaysAheadOrig(daysAhead);
         if (retentionDays) { setRetentionVal(retentionDays); setRetentionOrig(retentionDays); }
         if (upcoming) { setUpCfg(upcoming); setUpCfgOrig(upcoming); }
-        if (Array.isArray(rights) && rights.length) { setRightsCfg(rights); setRightsEdit(rights.map((r) => ({ ...r }))); }
         if (Array.isArray(channels) && channels.length) { setChCfg(channels); setChEdit([...channels]); }
       }).catch(() => {});
     })();
@@ -388,6 +421,8 @@ export default function AdminPage() {
     if (tab === "users" && me && can(me.role, "users.manage")) fetchUsers();
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setLogPage(1); }, [logF]);
+  // สลับ popup รายละเอียดคิว (เปิด/ปิด/เปลี่ยนคิว) → ปิดโหมดแก้หมายเหตุเสมอ กันข้อความค้างจากคิวก่อนหน้า
+  useEffect(() => { setNoteEdit(null); }, [detail && detail.code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ตัวเลือกตัวกรองประวัติใช้ข้อมูลจริง — มีกิจกรรม/ผู้ใช้แบบไหนใน audit จึงมีให้เลือกแบบนั้น (เรียงตามชื่อไทยที่แสดง)
   const logActions = useMemo(() => [...new Set(logs.map((l) => l.action))].sort((a, b) => (ACT[a] || a).localeCompare(ACT[b] || b, "th")), [logs]);
@@ -423,9 +458,20 @@ export default function AdminPage() {
       const { bookings } = await api("/api/bookings?q=" + code);
       const b = bookings.find((x) => x.code === code);
       if (!b) return;
-      setResched({ code, serviceId: b.serviceId, info: `${b.name} · ${svc(b.serviceId).name} · ปัจจุบัน ${b.date ? fmtFullTh(b.date) + " " + b.time + " น." : "รอนัดหมาย (ยังไม่มีวัน–เวลา)"}`, date: b.date, time: b.time, times: [], err: "" });
-      const { slots } = await api(`/api/availability?service=${b.serviceId}&date=${b.date}`);
-      setResched((r) => r && { ...r, times: slots });
+      const curItem = (svc(b.serviceId).items || []).find((i) => i.id === b.itemId);
+      setResched({
+        code, serviceId: b.serviceId, itemId: b.itemId || "",
+        info: `${b.name} · ${svc(b.serviceId).name}${curItem ? " · " + curItem.name : ""} · ปัจจุบัน ${b.date ? fmtFullTh(b.date) + " " + b.time + " น." : "รอนัดหมาย (ยังไม่มีวัน–เวลา)"}`,
+        date: b.date, time: b.time, times: [], err: "",
+      });
+      // เติมช่วงเวลาของวันเดิมเฉพาะกรณีที่วันนั้นยังอยู่ในช่วงจอง (คิวเก่า/คิวรอนัดหมาย = วันว่างหรือผ่านไปแล้ว —
+      // API จะตอบ 400 "bad request" ทำให้เด้ง alert ทุกครั้งที่กด "เลื่อน" · เลื่อนไปวันใหม่แล้วระบบจะโหลดช่วงเอง)
+      if (b.date && b.date >= toISO(new Date())) {
+        try {
+          const { slots } = await api(`/api/availability?service=${b.serviceId}&date=${b.date}`);
+          setResched((r) => r && { ...r, times: slots });
+        } catch { /* ไม่มีช่วงเวลาเดิมให้เทียบ — ปล่อยให้ผู้ใช้เลือกวันใหม่ */ }
+      }
     } catch (e) { alert(e.message); }
   }
 
@@ -435,14 +481,19 @@ export default function AdminPage() {
     const { bookings } = await api("/api/bookings?q=" + b.code);
     const bk = bookings.find((x) => x.code === b.code);
     if (!bk || !date) return;
-    const { slots } = await api(`/api/availability?service=${bk.serviceId}&date=${date}`);
-    setResched((r) => r && { ...r, times: slots, time: date === bk.date ? bk.time : "" });
+    try {
+      const { slots } = await api(`/api/availability?service=${bk.serviceId}&date=${date}`);
+      setResched((r) => r && { ...r, times: slots, time: date === bk.date ? bk.time : "", err: "" });
+    } catch (e) {
+      // วันนอกช่วงจอง (เช่นพิมพ์ย้อนหลัง) — แสดงเตือนในโมดัลแทน popup เด้งใส่หน้า
+      setResched((r) => r && { ...r, times: [], time: "", err: e.message });
+    }
   }
 
   async function submitResched(e) {
     e.preventDefault();
     try {
-      await api("/api/bookings/" + resched.code, { method: "PATCH", body: JSON.stringify({ date: resched.date, time: resched.time }) });
+      await api("/api/bookings/" + resched.code, { method: "PATCH", body: JSON.stringify({ date: resched.date, time: resched.time, itemId: resched.itemId || undefined }) });
       setResched(null);
       fetchQueuePage(queue.page, queue.size);
       fetchUpcomingPage(upcoming.page, upcoming.size);
@@ -460,8 +511,8 @@ export default function AdminPage() {
       name: prefill ? (prefill.name || "") : "",
       phone: prefill ? (prefill.phone || "") : "",
       email: prefill ? (prefill.email || "") : "",
-      service: serviceId, date: toISO(new Date()), time: "", times: [],
-      rights: (rightsCfg[0] && rightsCfg[0].th) || CONFIG.rightsOptions[0], agency: "", channel: "",
+      service: serviceId, itemId: (prefill && prefill.itemId) || "", date: toISO(new Date()), time: "", times: [],
+      note: prefill ? (prefill.note || "") : "", agency: "", channel: "",
       cbCode: prefill ? prefill.cbCode : undefined,
     });
     await fillWalkinTimes(serviceId, toISO(new Date()));
@@ -488,8 +539,8 @@ export default function AdminPage() {
     if (!w.name.trim()) return setWalkin({ ...w, touched: { ...w.touched, name: true } });
     try {
       const r = await api("/api/walkin", { method: "POST", body: JSON.stringify({
-        serviceId: w.service, date: w.date || toISO(new Date()), time: w.time, name: w.name.trim(), phone: w.phone.trim(),
-        email: w.email.trim() || undefined, rights: w.rights, agencyCode: w.agency.trim().toUpperCase() || undefined, channel: w.channel || undefined,
+        serviceId: w.service, itemId: w.itemId || undefined, date: w.date || toISO(new Date()), time: w.time, name: w.name.trim(), phone: w.phone.trim(),
+        email: w.email.trim() || undefined, note: (w.note || "").trim() || undefined, agencyCode: w.agency.trim().toUpperCase() || undefined, channel: w.channel || undefined,
       })});
       setWalkin(null);
       const day = w.date || toISO(new Date());
@@ -513,7 +564,7 @@ export default function AdminPage() {
   function openCbSched(b) {
     const s = svc(b.serviceId);
     const slots = (s.slots && s.slots.length ? s.slots : globalSlots);
-    setCbSched({ code: b.code, info: `${b.name} · ${s.name} · ${contactShow(b)}`, slots, date: b.date || toISO(new Date()), time: b.time || "", err: "" });
+    setCbSched({ code: b.code, serviceId: b.serviceId, itemId: b.itemId || "", info: `${b.name} · ${s.name} · ${contactShow(b)}`, slots, date: b.date || toISO(new Date()), time: b.time || "", err: "" });
   }
   async function submitCbSched(e) {
     e.preventDefault();
@@ -521,7 +572,7 @@ export default function AdminPage() {
     if (!m.date) { setCbSched({ ...m, err: "เลือกวันที่นัดก่อน" }); return; }
     if (!m.time) { setCbSched({ ...m, err: "เลือกเวลานัดก่อน" }); return; }
     try {
-      await api("/api/bookings/" + m.code, { method: "PATCH", body: JSON.stringify({ status: "confirmed", date: m.date, time: m.time }) });
+      await api("/api/bookings/" + m.code, { method: "PATCH", body: JSON.stringify({ status: "confirmed", date: m.date, time: m.time, itemId: m.itemId || undefined }) });
       setCbSched(null);
       fetchCallbacksPage(cb.page, cb.size);
       fetchQueuePage(1, queue.size);      // คำขอที่มีวันนัดแล้วจะโผล่ในตารางคิวของวันนั้น
@@ -544,7 +595,7 @@ export default function AdminPage() {
     const active = services.filter((s) => s.active !== false);
     setBatch({
       agency: "", service: active[0] ? active[0].id : "", date: toISO(new Date(Date.now() + 864e5)),
-      time: "", times: [], rights: (rightsCfg[0] && rightsCfg[0].th) || CONFIG.rightsOptions[0], people: [{ name: "", contact: "" }],
+      itemId: "", time: "", times: [], note: "", people: [{ name: "", contact: "", note: "" }],
     });
     await fillBatchTimes(active[0] ? active[0].id : "", toISO(new Date(Date.now() + 864e5)));
   }
@@ -563,14 +614,14 @@ export default function AdminPage() {
       .map((p) => {
         const contact = String(p.contact || "").trim();
         const isEmail = emailOk(contact);
-        return { name: String(p.name || "").trim(), phone: isEmail ? "" : contact, email: isEmail ? contact : "" };
+        return { name: String(p.name || "").trim(), phone: isEmail ? "" : contact, email: isEmail ? contact : "", note: String(p.note || "").trim() };
       })
       .filter((r) => r.name);
     if ((!isAg && !b.agency.trim()) || !rows.length) { setBatch({ ...b, invalid: (!isAg && !b.agency.trim()) || !rows.length }); return; }
     try {
       const r = await api("/api/batch", { method: "POST", body: JSON.stringify({
-        agencyCode: isAg ? undefined : b.agency.trim(), serviceId: b.service, date: b.date, time: b.time,
-        rights: b.rights, rows,
+        agencyCode: isAg ? undefined : b.agency.trim(), serviceId: b.service, itemId: b.itemId || undefined, date: b.date, time: b.time,
+        note: (b.note || "").trim() || undefined, rows,
       })});
       setBatch(null);
       setDateF((v) => ({ ...v, mode: "single", date: b.date }));
@@ -882,27 +933,6 @@ export default function AdminPage() {
       },
     });
   }
-  function saveRights() {
-    setRightsMsg("");
-    const rows = rightsEdit.map((r) => ({ th: (r.th || "").trim(), en: (r.en || "").trim() })).filter((r) => r.th);
-    if (!rows.length) { alert("ต้องมีสิทธิการรักษาอย่างน้อย 1 รายการ"); return; }
-    if (new Set(rows.map((r) => r.th)).size !== rows.length) { alert("ชื่อสิทธิการรักษา (ไทย) ซ้ำกัน กรุณาตรวจอีกครั้ง"); return; }
-    const old = rightsCfg.map((r) => r.th).join(", ");
-    const now = rows.map((r) => r.th).join(", ");
-    if (old === now) { setRightsMsg("ค่าเดิม — ยังไม่มีการเปลี่ยนแปลง"); return; }
-    setConfirmSet({
-      title: <><IconCard /> แก้ไขสิทธิการรักษา (Payment / coverage)</>,
-      changes: [{ label: "รายการสิทธิ์", from: old || "—", to: now }],
-      note: "คิวเดิมที่บันทึกสิทธิ์เก่าไว้จะแสดงชื่อเดิมตามที่บันทึก — รายการที่ถูกลบจะไม่ให้เลือกใหม่อีก",
-      action: async () => {
-        const { settings } = await api("/api/settings", { method: "PUT", body: JSON.stringify({ rights: rows }) });
-        const saved = Array.isArray(settings.rights) && settings.rights.length ? settings.rights : rows;
-        setRightsCfg(saved);
-        setRightsEdit(saved.map((r) => ({ ...r })));
-        setRightsMsg("บันทึกแล้ว ✓ " + saved.length + " รายการ");
-      },
-    });
-  }
   function saveChannels() {
     setChMsg("");
     const rows = chEdit.map((c) => String(c || "").trim()).filter(Boolean);
@@ -943,7 +973,7 @@ export default function AdminPage() {
     setCallResult({
       code: b.code, serviceId: b.serviceId,
       info: `${b.name} · ${s.name} · นัดปัจจุบัน ${fmtDateShort(b.date)} ${b.time} น. · ${contactShow(b)}`,
-      mode: "", date: b.date, time: b.time, origDate: b.date, origTime: b.time,
+      itemId: b.itemId || "", mode: "", date: b.date, time: b.time, origDate: b.date, origTime: b.time,
       times: [], err: "", busy: false,
     });
   }
@@ -972,7 +1002,7 @@ export default function AdminPage() {
       } else if (kind === "cancelled") {
         await api("/api/bookings/" + m.code, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) });
       } else if (kind === "resched") {
-        await api("/api/bookings/" + m.code, { method: "PATCH", body: JSON.stringify({ date: m.date, time: m.time }) });
+        await api("/api/bookings/" + m.code, { method: "PATCH", body: JSON.stringify({ date: m.date, time: m.time, itemId: m.itemId || undefined }) });
       }
       await api("/api/calls", { method: "POST", body: JSON.stringify({ code: m.code }) }); // ทุกผลลัพธ์บันทึกประวัติว่าโทรแล้ว
       setUpcoming((u) => ({ ...u, calls: { ...u.calls, [m.code]: Date.now() } }));
@@ -1084,7 +1114,7 @@ export default function AdminPage() {
               </>
             ) : (
               <>
-                <button type="button" className="side-btn" onClick={() => openWalkin()}><IconPlus /> รับคิว walk-in</button>
+                <button type="button" className="side-btn" onClick={() => openWalkin()}><IconPlus /> จองคิว</button>
                 {can(me.role, "agency.manage") && <button type="button" className="side-btn" onClick={openBatch}><IconBox /> รับคิวเป็นชุด (ตัวแทน)</button>}
                 {can(me.role, "agency.manage") && <button type="button" className="side-btn" onClick={() => { setImp({ agency: "", rows: [] }); }}><IconImport /> นำเข้า Excel (ตัวแทน)</button>}
               </>
@@ -1185,7 +1215,7 @@ export default function AdminPage() {
                       <thead><tr>
                         <th>#</th>
                         {(q || dateF.mode === "all") && <th>วันที่</th>}
-                        <th>เวลา</th><th>จองเมื่อ</th><th>คิวที่</th><th>ผู้จอง</th><th>ช่องทาง</th><th>บริการ</th><th>สิทธิ์</th><th>สถานะ</th>{!isAg && <th>จัดการ</th>}
+                        <th>เวลา</th><th>จองเมื่อ</th><th>คิวที่</th><th>ผู้จอง</th><th>ช่องทาง</th><th>บริการ</th><th>หมายเหตุ</th><th>สถานะ</th>{!isAg && <th>จัดการ</th>}
                       </tr></thead>
                       <tbody>
                         {queue.rows.map((b, idx) => {
@@ -1211,10 +1241,10 @@ export default function AdminPage() {
                               </td>
                               <td className="td-qno"><b>{b.qno}</b></td>
                               {/* PDPA: เบอร์/อีเมลแสดงแบบปิดบัง — กด 👁 เพื่อเปิดดูค่าเต็ม (server บันทึก audit ทุกครั้ง) */}
-                              <td className="td-name"><b><IconUser /> {b.name}</b><span>{[phoneShow(b) && phoneShow(b) !== "-" ? phoneShow(b) : null, emailShow(b) ? "✉ " + emailShow(b) : null, b.code].filter(Boolean).join(" · ")}{b.note ? <> · <IconNote /> {b.note}</> : ""} <RevealBtn b={b} /></span></td>
+                              <td className="td-name"><b><IconUser /> {b.name}</b><span>{[phoneShow(b) && phoneShow(b) !== "-" ? phoneShow(b) : null, emailShow(b) ? "✉ " + emailShow(b) : null, b.code].filter(Boolean).join(" · ")} <RevealBtn b={b} /></span></td>
                               <td>{chBadge(b.source, b.agencyCode)}</td>
                               <td><SvcIcon icon={s.icon} /> {s.name}<span className="td-sub">{item ? item.name : ""}</span></td>
-                              <td>{b.rights}</td>
+                              <td>{noteCell(b.note)}</td>
                               <td><span className={"badge " + meta.cls}>{meta.label}</span></td>
                               {!isAg && (
                               <td onClick={(e) => e.stopPropagation()}><div className="row-actions">
@@ -1379,7 +1409,7 @@ export default function AdminPage() {
               ) : (
                 <>
                   <table className="booking-table">
-                    <thead><tr><th>ส่งเมื่อ</th><th>รหัส</th><th>ผู้ขอ</th><th>บริการ</th><th>นัดหมายที่ตกลงกัน</th><th>สิทธิ์</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+                    <thead><tr><th>ส่งเมื่อ</th><th>รหัส</th><th>ผู้ขอ</th><th>บริการ</th><th>นัดหมายที่ตกลงกัน</th><th>หมายเหตุ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
                     <tbody>
                       {cb.rows.map((b) => {
                         const s = svc(b.serviceId);
@@ -1391,12 +1421,12 @@ export default function AdminPage() {
                           <tr key={b.code}>
                             <td className="td-time">{new Date(b.createdAt).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}</td>
                             <td className="td-qno"><b>{b.code}</b><span className="td-sub">คำขอที่ {b.qno}</span></td>
-                            <td className="td-name td-name-click" title="คลิกเพื่อดูรายละเอียดผู้ขอ" onClick={() => setDetail(b)}><b>{b.name}</b><span>{phoneShow(b)}{emailShow(b) ? " · ✉ " + emailShow(b) : ""}{b.note ? <> · <IconNote /> {b.note}</> : ""} <RevealBtn b={b} /></span></td>
+                            <td className="td-name td-name-click" title="คลิกเพื่อดูรายละเอียดผู้ขอ" onClick={() => setDetail(b)}><b>{b.name}</b><span>{phoneShow(b)}{emailShow(b) ? " · ✉ " + emailShow(b) : ""} <RevealBtn b={b} /></span></td>
                             <td><SvcIcon icon={s.icon} /> {s.name}<span className="td-sub">{item ? item.name : ""}</span></td>
                             <td className="td-time">{b.date
                               ? <><b>{fmtDateShort(b.date)}</b><span className="td-sub">{fmtDayShort(b.date)} · เวลา {b.time} น.</span></>
                               : <span className="td-sub">— {b.status === "confirmed" ? "ติดต่อแล้วแต่ยังไม่ได้นัดเวลา" : "ยังไม่ได้นัด"}</span>}</td>
-                            <td>{b.rights}</td>
+                            <td>{noteCell(b.note)}</td>
                             <td><span className={"badge " + stCls}>{st}</span></td>
                             <td><div className="row-actions">
                               {b.status !== "cancelled" && <button className="btn-confirm" onClick={() => openCbSched(b)}>{b.date ? "ปรับเวลานัด" : <><IconCalendar /> นัดเวลา</>}</button>}
@@ -1822,28 +1852,6 @@ export default function AdminPage() {
                 </div>
                 <div style={{ height: 16 }} />
                 <div className="table-card" style={{ padding: 20 }}>
-                  <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}><IconCard /> สิทธิการรักษา (Payment / coverage)</h2>
-                  <p className="hint" style={{ color: "var(--muted)", margin: "0 0 16px", fontSize: "0.9rem" }}>
-                    ตัวเลือกใน dropdown ของหน้าจอง — กรอกทั้งชื่อไทยและอังกฤษ (โหมด EN จะแสดงชื่ออังกฤษ ถ้าเว้นว่างจะแสดงชื่อไทย)
-                  </p>
-                  {rightsEdit.map((r, idx) => (
-                    <div className="svc-item-row" key={idx}>
-                      <input className="form-input" placeholder="ชื่อสิทธิ์ เช่น ประกันสังคม" value={r.th}
-                        onChange={(e) => setRightsEdit(rightsEdit.map((x, i) => i === idx ? { ...x, th: e.target.value } : x))} />
-                      <input className="form-input si-en" placeholder="English เช่น Social Security" value={r.en || ""}
-                        onChange={(e) => setRightsEdit(rightsEdit.map((x, i) => i === idx ? { ...x, en: e.target.value } : x))} />
-                      <button type="button" className="btn-remove-item" title="ลบรายการนี้"
-                        onClick={() => setRightsEdit(rightsEdit.filter((_, i) => i !== idx))}>✕</button>
-                    </div>
-                  ))}
-                  <div className="slot-add" style={{ marginTop: 4 }}>
-                    <button className="btn btn-ghost btn-sm" type="button" onClick={() => setRightsEdit([...rightsEdit, { th: "", en: "" }])}>+ เพิ่มสิทธิ์</button>
-                    <button className="btn btn-primary btn-sm" type="button" onClick={saveRights}>บันทึก</button>
-                    <span className="hint" style={{ alignSelf: "center", color: "var(--muted)" }}>{rightsMsg}</span>
-                  </div>
-                </div>
-                <div style={{ height: 16 }} />
-                <div className="table-card" style={{ padding: 20 }}>
                   <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}><IconMegaphone /> ช่องทางผู้ป่วย (master data)</h2>
                   <p className="hint" style={{ color: "var(--muted)", margin: "0 0 16px", fontSize: "0.9rem" }}>
                     ตัวเลือก "ช่องทาง — ผู้ป่วยรู้จัก/มาจาก" ในหน้ารับคิว walk-in — เช่น Facebook, LINE, Google, เพื่อนแนะนำ
@@ -1941,15 +1949,15 @@ export default function AdminPage() {
 
       {/* โมดัลตัวแทนจองคิวลูกค้าเอง (role agency) — เคารพความจุ ผูกรหัสตัวแทนจากบัญชีอัตโนมัติ */}
 
-      {/* โมดัลรับคิว walk-in */}
-      <Modal show={!!walkin} onClose={() => setWalkin(null)}>
+      {/* โมดัลรับคิว walk-in — จอกว้าง 2 คอลัมน์ (ชื่อ/หมายเหตุ เต็มแถว) เพื่อลดความสูงต้องเลื่อน */}
+      <Modal show={!!walkin} onClose={() => setWalkin(null)} wide>
         {walkin && (
           <>
             <h2><IconWalkin /> รับคิวผู้ป่วย walk-in</h2>
             <p className="hint">กรอกสั้นๆ ให้ครบแล้วกดบันทึก — ค่าเริ่มต้นเป็นวันนี้ เลือกวันอื่นได้ถ้าผู้ป่วยนัดมาลงทะเบียนล่วงหน้า</p>
             <form onSubmit={submitWalkin} noValidate>
-              <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
-                <div className={"form-field" + (walkin.touched?.name && !walkin.name.trim() ? " invalid" : "")}>
+              <div className="form-grid">
+                <div className={"form-field full" + (walkin.touched?.name && !walkin.name.trim() ? " invalid" : "")}>
                   <label>ชื่อ–นามสกุล *</label>
                   <input className="form-input" value={walkin.name} onChange={(e) => setWalkin({ ...walkin, name: e.target.value })} />
                   <span className="err">กรุณากรอกชื่อ</span>
@@ -1961,15 +1969,17 @@ export default function AdminPage() {
                   <input className="form-input" type="email" placeholder="name@email.com — ใช้ติดต่อเมื่อโทรไม่ได้" value={walkin.email} onChange={(e) => setWalkin({ ...walkin, email: e.target.value })} />
                 </div>
                 <div className="form-field"><label>แผนก *</label>
-                  <select className="form-select" value={walkin.service} onChange={(e) => { setWalkin({ ...walkin, service: e.target.value }); fillWalkinTimes(e.target.value, walkin.date); }}>
+                  {/* เปลี่ยนแผนก = รีเซ็ตแพ็กเกจเป็นรายการแรกของแผนกใหม่ (กัน id ข้ามแผนก) */}
+                  <select className="form-select" value={walkin.service} onChange={(e) => { setWalkin({ ...walkin, service: e.target.value, itemId: "" }); fillWalkinTimes(e.target.value, walkin.date); }}>
                     {services.filter((s) => s.active !== false).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </div>
+                {itemSelect(walkin.service, walkin.itemId, (id) => setWalkin({ ...walkin, itemId: id }))}
                 <div className="form-field"><label>วันที่ *</label>
                   <ThDatePicker label="เลือกวันที่" value={walkin.date}
                     onChange={(v) => { if (v) fillWalkinTimes(walkin.service, v); else fillWalkinTimes(walkin.service, toISO(new Date())); }}
                     minDate={new Date()} maxDate={new Date(Date.now() + daysAheadVal * 864e5)}
-                    shouldDisableDate={dayDisabled(walkin.service)} />
+                    shouldDisableDate={dayDisabled(walkin.service)} sx={{ width: "100%" }} />
                 </div>
                 <div className="form-field"><label>เวลาคิว *</label>
                   <select className="form-select" value={walkin.time} onChange={(e) => setWalkin({ ...walkin, time: e.target.value })}>
@@ -1982,10 +1992,9 @@ export default function AdminPage() {
                       : <option value="">— ไม่มีช่วงเวลาในระบบ —</option>}
                   </select>
                 </div>
-                <div className="form-field"><label>สิทธิการรักษา</label>
-                  <select className="form-select" value={walkin.rights} onChange={(e) => setWalkin({ ...walkin, rights: e.target.value })}>
-                    {(rightsCfg.length ? rightsCfg : CONFIG.rightsOptions.map((r) => ({ th: r }))).map((r) => <option key={r.th}>{r.th}</option>)}
-                  </select>
+                <div className="form-field full"><label>หมายเหตุ (ถ้ามี)</label>
+                  <input className="form-input" maxLength={200} placeholder="เช่น ต้องการล่ามภาษาพม่า · ขอใบเสร็จ" value={walkin.note || ""}
+                    onChange={(e) => setWalkin({ ...walkin, note: e.target.value })} />
                 </div>
                 <div className="form-field"><label>ตัวแทน — ถ้าผู้ป่วยมาจากตัวแทน</label>
                   <select className="form-select" value={walkin.agency} onChange={(e) => setWalkin({ ...walkin, agency: e.target.value })}>
@@ -2012,13 +2021,13 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลรับคิวเป็นชุด */}
-      <Modal show={!!batch} onClose={() => setBatch(null)}>
+      <Modal show={!!batch} onClose={() => setBatch(null)} wide>
         {batch && (
           <>
             <h2><IconBox /> รับคิวเป็นชุดจากตัวแทน</h2>
-            <p className="hint">กรอกรายชื่อทีละคน แล้วกด <b>+ เพิ่มคน</b> สำหรับคนถัดไป (กด Enter ในช่องก็เพิ่มได้) — ช่องติดต่อใส่ <b>เบอร์โทรหรืออีเมล</b>อย่างใดอย่างหนึ่งก็ได้ ไม่ใส่ก็ได้แต่จะติดต่อผู้ป่วยรายนั้นไม่ได้</p>
+            <p className="hint">กรอกรายชื่อทีละคน แล้วกด <b>+ เพิ่มคน</b> สำหรับคนถัดไป (กด Enter ในช่องก็เพิ่มได้) — ช่องติดต่อใส่ <b>เบอร์โทรหรืออีเมล</b>อย่างใดอย่างหนึ่งก็ได้ ไม่ใส่ก็ได้แต่จะติดต่อผู้ป่วยรายนั้นไม่ได้ · <b>หมายเหตุ</b>กรอกได้ทั้งรายคน (ช่องท้ายแถว) และร่วมกันทั้งชุด โดยรายการที่กรอกของตัวเองจะใช้ของรายคน</p>
             <form onSubmit={submitBatch} noValidate>
-              <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
+              <div className="form-grid">
                 {isAg ? (
                   <div className="form-field"><label>ตัวแทน (บัญชีของท่าน)</label>
                     <input className="form-input" value={`${me.agencyCode} — ${agencies.find((a) => a.code === me.agencyCode)?.name || ""}`} disabled />
@@ -2032,13 +2041,13 @@ export default function AdminPage() {
                 </div>
                 )}
                 <div className="form-field"><label>บริการ *</label>
-                  <select className="form-select" value={batch.service} onChange={(e) => { setBatch({ ...batch, service: e.target.value }); fillBatchTimes(e.target.value, batch.date); }}>
+                  <select className="form-select" value={batch.service} onChange={(e) => { setBatch({ ...batch, service: e.target.value, itemId: "" }); fillBatchTimes(e.target.value, batch.date); }}>
                     {services.filter((s) => s.active !== false).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </div>
-                <div className="form-grid">
+                {itemSelect(batch.service, batch.itemId, (id) => setBatch({ ...batch, itemId: id }))}
                   <div className="form-field"><label>วันที่ *</label>
-                    <ThDatePicker label="เลือกวันที่" value={batch.date} shouldDisableDate={dayDisabled(batch.service)} onChange={(v) => { setBatch((b) => ({ ...b, date: v })); fillBatchTimes(batch.service, v); }} />
+                    <ThDatePicker label="เลือกวันที่" value={batch.date} shouldDisableDate={dayDisabled(batch.service)} onChange={(v) => { setBatch((b) => ({ ...b, date: v })); fillBatchTimes(batch.service, v); }} sx={{ width: "100%" }} />
                   </div>
                   <div className="form-field"><label>เวลาคิว *</label>
                     <select className="form-select" value={batch.time} onChange={(e) => setBatch({ ...batch, time: e.target.value })}>
@@ -2047,24 +2056,25 @@ export default function AdminPage() {
                         : <option value="">— ไม่เหลือช่วงเวลาว่าง —</option>}
                     </select>
                   </div>
+                <div className="form-field"><label>หมายเหตุร่วมกัน (ทั้งชุด)</label>
+                  <input className="form-input" maxLength={200} placeholder={'เว้นว่าง = ระบบบันทึก "รับเป็นชุดจากตัวแทน …" อัตโนมัติ'} value={batch.note || ""}
+                    onChange={(e) => setBatch({ ...batch, note: e.target.value })} />
                 </div>
-                <div className="form-field"><label>สิทธิการรักษา</label>
-                  <select className="form-select" value={batch.rights} onChange={(e) => setBatch({ ...batch, rights: e.target.value })}>
-                    {(rightsCfg.length ? rightsCfg : CONFIG.rightsOptions.map((r) => ({ th: r }))).map((r) => <option key={r.th}>{r.th}</option>)}
-                  </select>
-                </div>
-                <div className={"form-field" + (batch.invalid && !(batch.people || []).some((p) => String(p.name || "").trim()) ? " invalid" : "")}>
+                <div className={"form-field full" + (batch.invalid && !(batch.people || []).some((p) => String(p.name || "").trim()) ? " invalid" : "")}>
                   <label>รายชื่อ — กรอกทีละคน กด + เพิ่มคนถัดไป *</label>
                   <div className="batch-people">
                     {(batch.people || []).map((p, i) => (
                       <div className="batch-person" key={i}>
                         <span className="bp-num">{i + 1}</span>
                         <input className="form-input" placeholder="ชื่อ-นามสกุล" value={p.name}
-                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setBatch((b) => ({ ...b, people: [...b.people, { name: "", contact: "" }] })); } }}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setBatch((b) => ({ ...b, people: [...b.people, { name: "", contact: "", note: "" }] })); } }}
                           onChange={(e) => setBatch((b) => ({ ...b, people: b.people.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} />
                         <input className="form-input" placeholder="เบอร์โทร หรือ อีเมล" value={p.contact}
-                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setBatch((b) => ({ ...b, people: [...b.people, { name: "", contact: "" }] })); } }}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setBatch((b) => ({ ...b, people: [...b.people, { name: "", contact: "", note: "" }] })); } }}
                           onChange={(e) => setBatch((b) => ({ ...b, people: b.people.map((x, j) => (j === i ? { ...x, contact: e.target.value } : x)) }))} />
+                        <input className="form-input bp-note" maxLength={200} placeholder="หมายเหตุรายคน (ถ้ามี)" title="ถ้ากรอกช่องนี้ จะใช้ของรายคนแทนหมายเหตุร่วมกันทั้งชุด" value={p.note || ""}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setBatch((b) => ({ ...b, people: [...b.people, { name: "", contact: "", note: "" }] })); } }}
+                          onChange={(e) => setBatch((b) => ({ ...b, people: b.people.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)) }))} />
                         {batch.people.length > 1 && (
                           <button type="button" className="bp-del" aria-label={"ลบรายชื่อคนที่ " + (i + 1)}
                             onClick={() => setBatch((b) => ({ ...b, people: b.people.filter((_, j) => j !== i) }))}>✕</button>
@@ -2072,7 +2082,7 @@ export default function AdminPage() {
                       </div>
                     ))}
                     <button type="button" className="btn btn-ghost btn-sm bp-add"
-                      onClick={() => setBatch((b) => ({ ...b, people: [...b.people, { name: "", contact: "" }] }))}>+ เพิ่มคน</button>
+                      onClick={() => setBatch((b) => ({ ...b, people: [...b.people, { name: "", contact: "", note: "" }] }))}>+ เพิ่มคน</button>
                   </div>
                   {(() => {
                     const rows = (batch.people || [])
@@ -2117,7 +2127,7 @@ export default function AdminPage() {
                 </div>
                 <div className="table-scroll imp-table">
                   <table className="mini-table">
-                    <thead><tr><th>แถว</th><th>วันที่</th><th>เวลา</th><th>บริการ</th><th>ชื่อ</th><th>เบอร์โทร</th><th>อีเมล</th><th>สิทธิ์</th><th>ผลการตรวจ</th></tr></thead>
+                    <thead><tr><th>แถว</th><th>วันที่</th><th>เวลา</th><th>บริการ</th><th>ชื่อ</th><th>เบอร์โทร</th><th>อีเมล</th><th>หมายเหตุ</th><th>ผลการตรวจ</th></tr></thead>
                     <tbody>{imp.rows.map((r) => {
                       const raw = r.raw || {};
                       return (
@@ -2129,7 +2139,7 @@ export default function AdminPage() {
                           <td>{r.name || raw.name || "-"}</td>
                           <td>{r.phone || raw.phone || (r.ok ? "-" : "")}</td>
                           <td>{r.email || raw.email || (r.ok ? "-" : "")}</td>
-                          <td>{r.rights || (r.ok ? "" : raw.rights)}</td>
+                          <td>{noteCell(r.ok ? r.note : (r.note || raw.note))}</td>
                           <td>{r.ok
                             ? <span className="badge badge-confirmed">✓ พร้อมนำเข้า</span>
                             : <><span className="badge badge-cancelled">✗ ข้าม</span><span className="imp-err">{r.error}</span></>}
@@ -2167,17 +2177,18 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลเลื่อนนัด */}
-      <Modal show={!!resched} onClose={() => setResched(null)}>
+      <Modal show={!!resched} onClose={() => setResched(null)} wide>
         {resched && (
           <>
             <h2><IconCalendar /> เลื่อนนัด</h2>
             <p className="hint">{resched.info}</p>
             <form onSubmit={submitResched} noValidate>
-              <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
+              <div className="form-grid">
+                {itemSelect(resched.serviceId, resched.itemId, (id) => setResched({ ...resched, itemId: id }))}
                 <div className="form-field"><label>วันที่ใหม่ *</label>
                     <ThDatePicker label="เลือกวันที่ใหม่" value={resched.date} onChange={reschedFill} shouldDisableDate={dayDisabled(resched.serviceId)} sx={{ width: "100%" }} />
                   </div>
-                <div className="form-field"><label>เวลาใหม่ *</label>
+                <div className="form-field full"><label>เวลาใหม่ *</label>
                   <select className="form-select" value={resched.time} onChange={(e) => setResched({ ...resched, time: e.target.value })}>
                     {resched.times.map((x) => <option key={x.time} value={x.time}>{x.time} (เหลือ {x.remaining} ที่)</option>)}
                   </select>
@@ -2194,12 +2205,13 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลนัดเวลาให้คำขอรอนัดหมาย — โทรแล้วตกลงเวลาแน่นอน บันทึกที่คำขอเลย ไม่ต้องสร้างคิวใหม่ */}
-      <Modal show={!!cbSched} onClose={() => setCbSched(null)}>
+      <Modal show={!!cbSched} onClose={() => setCbSched(null)} wide>
         {cbSched && (
           <form onSubmit={submitCbSched} noValidate>
             <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}><IconCalendar /> นัดเวลาให้คำขอรอนัดหมาย</h2>
             <p className="hint" style={{ margin: "0 0 14px" }}>{cbSched.info}</p>
             <div className="form-grid">
+              {itemSelect(cbSched.serviceId, cbSched.itemId, (id) => setCbSched((m) => ({ ...m, itemId: id })))}
               <div className="form-field"><label>วันที่นัด *</label>
                 <ThDatePicker label="เลือกวันที่นัด" value={cbSched.date}
                   onChange={(v) => setCbSched((m) => ({ ...m, date: v }))}
@@ -2223,7 +2235,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลผลการโทร — กด "โทรแล้ว" ในแท็บนัดที่กำลังจะถึง แล้วเลือกว่าตกลงกันยังไง */}
-      <Modal show={!!callResult} onClose={() => { if (!(callResult && callResult.busy)) setCallResult(null); }}>
+      <Modal show={!!callResult} onClose={() => { if (!(callResult && callResult.busy)) setCallResult(null); }} wide={!!callResult && callResult.mode === "resched"}>
         {callResult && callResult.mode !== "resched" && (
           <>
             <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}>📞 ผลการโทรเป็นยังไงบ้าง</h2>
@@ -2256,11 +2268,12 @@ export default function AdminPage() {
           <form onSubmit={(e) => { e.preventDefault(); submitCallResult("resched"); }} noValidate>
             <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}><IconCalendar /> เลื่อนนัดหลังโทรแล้ว</h2>
             <p className="hint" style={{ margin: "0 0 14px" }}>{callResult.info}</p>
-            <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
+            <div className="form-grid">
+              {itemSelect(callResult.serviceId, callResult.itemId, (id) => setCallResult({ ...callResult, itemId: id }))}
               <div className="form-field"><label>วันที่ใหม่ *</label>
                 <ThDatePicker label="เลือกวันที่ใหม่" value={callResult.date} onChange={callReschedFill} shouldDisableDate={dayDisabled(callResult.serviceId)} sx={{ width: "100%" }} />
               </div>
-              <div className="form-field"><label>เวลาใหม่ *</label>
+              <div className="form-field full"><label>เวลาใหม่ *</label>
                 <select className="form-select" value={callResult.time} onChange={(e) => setCallResult({ ...callResult, time: e.target.value })}>
                   {callResult.times.length
                     ? callResult.times.map((x) => <option key={x.time} value={x.time}>{x.time} (เหลือ {x.remaining} ที่)</option>)
@@ -2474,9 +2487,9 @@ export default function AdminPage() {
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, detailEn: e.target.value } : x) })} />
                         </div>
                         <div className="si-prep-row">
-                          <input className="form-input si-prep" placeholder="การเตรียมตัวก่อนตรวจ (ไทย) เช่น งดน้ำ-อาหาร 8-12 ชม. — เว้นว่างถ้าไม่มี" value={it.prep || ""}
+                          <textarea className="form-input si-prep" rows={2} placeholder="การเตรียมตัวก่อนตรวจ (ไทย) เช่น งดน้ำ-อาหาร 8-12 ชม. — เว้นว่างถ้าไม่มี" value={it.prep || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, prep: e.target.value } : x) })} />
-                          <input className="form-input si-prep" placeholder="Preparation (EN)" value={it.prepEn || ""}
+                          <textarea className="form-input si-prep" rows={2} placeholder="Preparation (EN)" value={it.prepEn || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, prepEn: e.target.value } : x) })} />
                         </div>
                       </div>
@@ -2522,10 +2535,31 @@ export default function AdminPage() {
                 <div><dt>บริการ</dt><dd><SvcIcon icon={s.icon} /> {s.name}</dd></div>
                 {item && <div><dt>รายการ</dt><dd>{item.name}</dd></div>}
                 <div><dt>วัน–เวลานัด</dt><dd>{detail.date ? <>{fmtFullTh(detail.date)} เวลา {detail.time} น.</> : <><IconPhone /> รอนัดหมาย — ยังไม่มีวัน–เวลานัด</>}</dd></div>
-                <div><dt>สิทธิการรักษา</dt><dd>{detail.rights || "—"}</dd></div>
                 {detail.channel ? <div><dt>ช่องทาง</dt><dd>{detail.channel}</dd></div> : null}
                 {detail.agencyCode ? <div><dt>รหัสตัวแทน</dt><dd>{detail.agencyCode}</dd></div> : null}
-                <div><dt>หมายเหตุ</dt><dd>{detail.note || "—"}</dd></div>
+                <div className="note-row"><dt>หมายเหตุ</dt><dd>
+                  {!noteEdit ? (
+                    <>
+                      {detail.note || <span style={{ color: "var(--muted)" }}>— ยังไม่มีหมายเหตุ —</span>}
+                      {!detail.erasedAt && (
+                        <button type="button" className="btn btn-ghost btn-sm note-edit-btn" title="เพิ่ม/แก้ไขหมายเหตุของคิวนี้"
+                          onClick={() => setNoteEdit({ value: detail.note || "", busy: false, err: "" })}><IconPencil /> แก้ไข</button>
+                      )}
+                    </>
+                  ) : (
+                    <div className="note-edit">
+                      <textarea className="form-input" rows={2} maxLength={200} placeholder="เช่น ผู้ป่วยขอย้ายเป็นช่วงบ่าย · ขอใบเสร็จในนามบริษัท · โทรไม่รับ 2 ครั้ง"
+                        value={noteEdit.value} disabled={noteEdit.busy}
+                        onChange={(e) => setNoteEdit((v) => ({ ...v, value: e.target.value }))} />
+                      <div className="note-edit-actions">
+                        <button type="button" className="btn btn-primary btn-sm" disabled={noteEdit.busy} onClick={saveNote}>{noteEdit.busy ? "กำลังบันทึก…" : "บันทึกหมายเหตุ ✓"}</button>
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={noteEdit.busy} onClick={() => setNoteEdit(null)}>ยกเลิก</button>
+                        <span className="hint" style={{ alignSelf: "center", fontSize: "0.78rem", color: "var(--muted)" }}>{noteEdit.value.length}/200</span>
+                      </div>
+                      {noteEdit.err && <span className="err" style={{ display: "block" }}>{noteEdit.err}</span>}
+                    </div>
+                  )}
+                </dd></div>
                 <div><dt>สร้างเมื่อ</dt><dd>{detail.createdAt ? new Date(detail.createdAt).toLocaleString("th-TH", { dateStyle: "full", timeStyle: "short" }) + " น." : "—"}</dd></div>
                 {detail.consentAt ? <div><dt>ความยินยอม (PDPA)</dt><dd>{detail.consentVia === "online" ? <><IconCheck /> ผู้ป่วยยินยอมผ่านเว็บไซต์</> : <><IconCheck /> เจ้าหน้าที่รับความยินยอม</>} เมื่อ {new Date(detail.consentAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })} น.</dd></div> : null}
                 {detail.erasedAt ? <div><dt>การลบข้อมูล</dt><dd><IconTrash /> ลบข้อมูลส่วนบุคคลเมื่อ {new Date(detail.erasedAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })} น. โดย {detail.erasedBy}</dd></div> : null}
