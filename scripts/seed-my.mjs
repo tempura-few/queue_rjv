@@ -48,6 +48,31 @@ const TARGET_MM = {
   "อายุ 40 ปีขึ้นไป · ผู้ชาย": "အသက် ၄၀ နှစ်အထက် · အမျိုးသား",
   "อายุ 40 ปีขึ้นไป · ผู้หญิง": "အသက် ၄၀ နှစ်အထက် · အမျိုးသမီး",
 };
+// ---- ชื่อบริการ (ป้ายสีฟ้าบนการ์ด/แท็บ) — ไทย → [en, my] ----
+const SERVICE_MM = {
+  "ตรวจสุขภาพ": ["Health Check-up", "ကျန်းမာရေး စစ်ဆေးမှု"],
+  "ทันตกรรม": ["Dental", "သွားကုသမှု"],
+  "คลินิกผิวพรรณ": ["Dermatology & Aesthetics", "အရေပြားနှင့် အလှကုန်"],
+  "วัคซีน": ["Vaccination", "ကာကွယ်ဆေး"],
+  "แพทย์แผนจีน": ["Traditional Chinese Medicine", "တရုတ်ရိုးရာဆေးပညာ"],
+};
+// ---- ชื่อรายการย่อยที่ยังไม่มี EN/MY (ทันตกรรม·ผิวพรรณ·วัคซีน·การแพทย์แผนจีน) ----
+const ITEM_NAME_MM = {
+  "ตรวจสุขภาพช่องปาก": ["Oral Check-up", "ပါးစပ်နှင့်သွား စစ်ဆေးခြင်း"],
+  "ขูดหินปูน": ["Dental Scaling", "သွားကျောက်တည် ဖယ်ရှားခြင်း"],
+  "อุดฟัน": ["Dental Filling", "သွားဖြုတ်ခြင်း"],
+  "ฟอกสีฟัน": ["Teeth Whitening", "သွားအဖြူဖွယ် ပြုလုပ်ခြင်း"],
+  "ปรึกษาแพทย์ผิวหนัง": ["Dermatology Consultation", "အရေပြားဆရာဝန်နှင့် တိုင်ပင်ခြင်း"],
+  "เลเซอร์กำจัดขน": ["Laser Hair Removal", "လေဆာဖြင့် အမွေးဖယ်ရှားခြင်း"],
+  "โบท็อกซ์ (เริ่มต้น)": ["Botox (from)", "ဘိုတောက် (စတင်)"],
+  "ฟิลเลอร์ (เริ่มต้น)": ["Filler (from)", "ဖီလာ (စတင်)"],
+  "ไข้หวัดใหญ่ (ต่อเข็ม)": ["Influenza Vaccine (per dose)", "တုပ်ကွေး ကာကွယ်ဆေး (တစ်ကြိမ်)"],
+  "ตับอักเสบบี (ต่อเข็ม)": ["Hepatitis B Vaccine (per dose)", "အသည်းရောင်အသားဝါ B ကာကွယ်ဆေး (တစ်ကြိမ်)"],
+  "HPV (ต่อเข็ม)": ["HPV Vaccine (per dose)", "HPV ကာကွယ်ဆေး (တစ်ကြိမ်)"],
+  "ปรึกษาแพทย์แผนจีน": ["TCM Consultation", "တရုတ်ရိုးရာဆေး တိုင်ပင်ခြင်း"],
+  "ฝังเข็ม": ["Acupuncture", "အပ်စက် ထိုးကုသခြင်း"],
+  "นวทราพย์": ["Herbal Compress Massage", "ဆေးဖက်ထုပ် ညှစ်ကုသခြင်း"],
+};
 // ---- หมวดหมู่ (ไทย → [en, my]) ----
 const CAT_MM = {
   "ตรวจสุขภาพ": ["Health Check-up", "ကျန်းမာရေး စစ်ဆေးမှု"],
@@ -70,11 +95,17 @@ const api = async (path, opts = {}, token) => {
 const { token } = await api("/api/login", { method: "POST", body: JSON.stringify({ username: USER, password: PASS }) });
 const { services } = await api("/api/services", {}, token);
 
-let nCat = 0, nDetail = 0;
+let nCat = 0, nDetail = 0, nSvc = 0, nItem = 0;
 const unknown = new Set();
 for (const s of services) {
   const cat = (s.category || "").trim();
   if (CAT_MM[cat]) { s.categoryEn = CAT_MM[cat][0]; s.categoryMy = CAT_MM[cat][1]; nCat++; }
+  const sv = SERVICE_MM[(s.name || "").trim()];
+  if (sv) { s.nameEn = sv[0]; s.nameMy = sv[1]; nSvc++; }
+  for (const it of s.items || []) {
+    const nm = ITEM_NAME_MM[(it.name || "").trim()];
+    if (nm) { it.nameEn = nm[0]; it.nameMy = nm[1]; nItem++; }
+  }
   const enLines = String(s.items?.[0]?.detailEn || "").split("\n").map((l) => l.trim());
   for (const it of s.items || []) {
     const lines = String(it.detail || "").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -93,5 +124,5 @@ for (const s of services) {
 }
 
 await api("/api/services", { method: "PUT", body: JSON.stringify({ services }) }, token);
-console.log(`✓ หมวดหมู่แปล ${nCat} บริการ · detailMy ${nDetail} แพ็กเกจ`);
+console.log(`✓ หมวดหมู่ ${nCat} บริการ · ชื่อ+detailMy แพ็กเกจ ${nDetail} · ชื่อบริการ ${nSvc} · ชื่อรายการย่อย ${nItem}`);
 if (unknown.size) console.log("⚠ ใช้บรรทัดอังกฤษแทน (ไม่พบในพจนานุกรม):", [...unknown].join(" | "));
