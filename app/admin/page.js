@@ -761,8 +761,10 @@ export default function AdminPage() {
       mode: s ? (s.bookingMode || "slot") : "slot",
       icon: s ? s.icon : "🩺", name: s ? s.name : "", desc: s ? s.desc : "", cap: s ? (s.capacity || 4) : 4,
       nameEn: s ? (s.nameEn || "") : "", descEn: s ? (s.descEn || "") : "",
+      nameMy: s ? (s.nameMy || "") : "", descMy: s ? (s.descMy || "") : "",
       image: s ? (s.image || "") : "", category: s ? (s.category || "") : "",
-      items: s ? s.items.map((i) => ({ name: i.name, nameEn: i.nameEn || "", price: i.price, image: i.image || "", detail: i.detail || "", detailEn: i.detailEn || "", prep: i.prep || "", prepEn: i.prepEn || "" })) : [{ name: "", nameEn: "", price: 0, image: "", detail: "", detailEn: "", prep: "", prepEn: "" }],
+      categoryEn: s ? (s.categoryEn || "") : "", categoryMy: s ? (s.categoryMy || "") : "",
+      items: s ? s.items.map((i) => ({ name: i.name, nameEn: i.nameEn || "", nameMy: i.nameMy || "", price: i.price, image: i.image || "", detail: i.detail || "", detailEn: i.detailEn || "", detailMy: i.detailMy || "", prep: i.prep || "", prepEn: i.prepEn || "", prepMy: i.prepMy || "" })) : [{ name: "", nameEn: "", nameMy: "", price: 0, image: "", detail: "", detailEn: "", detailMy: "", prep: "", prepEn: "", prepMy: "" }],
       slotsWorking: s && Array.isArray(s.slots) ? [...s.slots] : null,
       slotMode: s && s.slotsByDay && Object.keys(s.slotsByDay).length ? "perDay" : "uniform",
       perDay: (() => { const base = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 0: [] };
@@ -780,7 +782,9 @@ export default function AdminPage() {
     const icon = m.icon.trim() || "🩺";
     const mode = m.mode === "callback" ? "callback" : "slot";
     const nameEn = (m.nameEn || "").trim() || undefined, descEn = (m.descEn || "").trim() || undefined;
+    const nameMy = (m.nameMy || "").trim() || undefined, descMy = (m.descMy || "").trim() || undefined;
     const image = (m.image || "").trim() || undefined, category = (m.category || "").trim() || undefined;
+    const categoryEn = (m.categoryEn || "").trim() || undefined, categoryMy = (m.categoryMy || "").trim() || undefined;
     // เวลาให้บริการ: perDay = ตั้งรายวัน (วันที่ไม่มีเวลา = ปิด) / uniform = วันเปิด + ชุดเวลาเดียวทุกวัน
     const perDay = mode !== "callback" && m.slotMode === "perDay";
     const perDayObj = {};
@@ -791,8 +795,8 @@ export default function AdminPage() {
     if (mode !== "callback" && !dayList.length) { alert(perDay ? "ต้องตั้งเวลาอย่างน้อย 1 วัน (โหมดรายวัน)" : "ต้องเลือกวันให้บริการอย่างน้อย 1 วัน"); return; }
     if (m.id) {
       const s = list.find((x) => x.id === m.id);
-      Object.assign(s, { icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, image, category, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode });
-      s.items = rows.map((r, idx) => ({ id: s.items[idx] ? s.items[idx].id : `${s.id}-it${idx}-${Date.now().toString(36)}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) }));
+      Object.assign(s, { icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, nameMy, descMy, image, category, categoryEn, categoryMy, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode });
+      s.items = rows.map((r, idx) => ({ id: s.items[idx] ? s.items[idx].id : `${s.id}-it${idx}-${Date.now().toString(36)}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, nameMy: (r.nameMy || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, detailMy: (r.detailMy || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, prepMy: (r.prepMy || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) }));
       if (mode !== "callback") {
         if (perDay) { s.slotsByDay = perDayObj; delete s.slots; }
         else { if (m.slotsWorking !== null) s.slots = [...m.slotsWorking]; else delete s.slots; delete s.slotsByDay; }
@@ -801,8 +805,8 @@ export default function AdminPage() {
     } else {
       const id = "svc-" + Date.now().toString(36);
       list.push({
-        id, icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, image, category, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode,
-        items: rows.map((r, idx) => ({ id: `${id}-${idx}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) })),
+        id, icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, nameMy, descMy, image, category, categoryEn, categoryMy, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode,
+        items: rows.map((r, idx) => ({ id: `${id}-${idx}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, nameMy: (r.nameMy || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, detailMy: (r.detailMy || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, prepMy: (r.prepMy || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) })),
         ...(mode !== "callback"
           ? (perDay
             ? { slotsByDay: perDayObj }
@@ -2295,7 +2299,7 @@ export default function AdminPage() {
         {svcModal && (
           <>
             <h2>{svcModal.id ? <><IconPencil /> แก้ไขบริการ</> : <><IconPlus /> เพิ่มบริการใหม่</>}</h2>
-            <p className="hint">ตั้งชื่อหมวดบริการ รายการย่อย ความจุ และช่วงเวลา</p>
+            <p className="hint">ตั้งชื่อหมวดบริการ รายการย่อย ความจุ และช่วงเวลา · ช่อง မြန်မာ (พม่า) ใช้แสดงบนหน้าผู้ป่วยโหมด MY — ถ้าเว้นว่างจะตกกลับภาษาอังกฤษ/ไทยตามที่มี</p>
             <form onSubmit={submitSvc} noValidate>
               <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
                 <div className="form-field"><label>ไอคอน</label>
@@ -2315,14 +2319,26 @@ export default function AdminPage() {
                 <div className="form-field"><label>ชื่อบริการ — English (แสดงตอนผู้ป่วยสลับภาษา EN)</label>
                   <input className="form-input" placeholder="เช่น Health Check-up" value={svcModal.nameEn} onChange={(e) => setSvcModal({ ...svcModal, nameEn: e.target.value })} />
                 </div>
+                <div className="form-field"><label>ชื่อบริการ — မြန်မာ (Burmese)</label>
+                  <input className="form-input" placeholder="ကျန်းမာရေး စစ်ဆေးမှုများ" value={svcModal.nameMy} onChange={(e) => setSvcModal({ ...svcModal, nameMy: e.target.value })} />
+                </div>
                 <div className="form-field"><label>คำอธิบายสั้น ๆ</label>
                   <input className="form-input" value={svcModal.desc} onChange={(e) => setSvcModal({ ...svcModal, desc: e.target.value })} />
                 </div>
                 <div className="form-field"><label>คำอธิบาย — English</label>
                   <input className="form-input" placeholder="Annual health check-up packages…" value={svcModal.descEn} onChange={(e) => setSvcModal({ ...svcModal, descEn: e.target.value })} />
                 </div>
+                <div className="form-field"><label>คำอธิบาย — မြန်မာ (Burmese)</label>
+                  <input className="form-input" placeholder="နှစ်စဉ် ကျန်းမာရေး စစ်ဆေးမှု ပက်ကေ့ချ်များ…" value={svcModal.descMy} onChange={(e) => setSvcModal({ ...svcModal, descMy: e.target.value })} />
+                </div>
                 <div className="form-field"><label>หมวดหมู่ (แสดงเป็นแท็บกรองบนหน้าจอง — เว้นว่างได้)</label>
                   <input className="form-input" placeholder="เช่น ตรวจสุขภาพ, ทันตกรรม, ความงาม" value={svcModal.category} onChange={(e) => setSvcModal({ ...svcModal, category: e.target.value })} />
+                </div>
+                <div className="form-field"><label>หมวดหมู่ — English / မြန်မာ (แท็บกรองตามภาษา — เว้นว่างได้)</label>
+                  <div className="cat-tr-row">
+                    <input className="form-input" placeholder="Category (English)" value={svcModal.categoryEn} onChange={(e) => setSvcModal({ ...svcModal, categoryEn: e.target.value })} />
+                    <input className="form-input" placeholder="အမျိုးအစား (မြန်မာ)" value={svcModal.categoryMy} onChange={(e) => setSvcModal({ ...svcModal, categoryMy: e.target.value })} />
+                  </div>
                 </div>
                 <div className="form-field"><label>รูปบริการ (แสดงบนการ์ดหน้าแรก/หน้าจอง — ไม่บังคับ)</label>
                   <div className="svc-img-row">
@@ -2474,6 +2490,8 @@ export default function AdminPage() {
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, name: e.target.value } : x) })} />
                           <input className="form-input si-en" placeholder="Item name (EN)" value={it.nameEn || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, nameEn: e.target.value } : x) })} />
+                          <input className="form-input si-en" placeholder="Item name (မြန်မာ)" value={it.nameMy || ""}
+                            onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, nameMy: e.target.value } : x) })} />
                           <button type="button" className="btn-remove-item" title="ลบรายการนี้" onClick={() => setSvcModal({ ...svcModal, items: svcModal.items.filter((_, i) => i !== idx) })}>✕</button>
                         </div>
                         <div className="si-detail-row">
@@ -2482,19 +2500,25 @@ export default function AdminPage() {
                             value={it.detail || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, detail: e.target.value } : x) })} />
                           <textarea className="form-input si-detail" rows={2}
-                            placeholder="Details (English) — shown when patient switches to EN/MM"
+                            placeholder="Details (English) — shows for EN (and MY if Burmese empty)"
                             value={it.detailEn || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, detailEn: e.target.value } : x) })} />
+                          <textarea className="form-input si-detail" rows={2}
+                            placeholder="အသေးစိတ် (မြန်မာ)"
+                            value={it.detailMy || ""}
+                            onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, detailMy: e.target.value } : x) })} />
                         </div>
                         <div className="si-prep-row">
                           <textarea className="form-input si-prep" rows={2} placeholder="การเตรียมตัวก่อนตรวจ (ไทย) เช่น งดน้ำ-อาหาร 8-12 ชม. — เว้นว่างถ้าไม่มี" value={it.prep || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, prep: e.target.value } : x) })} />
                           <textarea className="form-input si-prep" rows={2} placeholder="Preparation (EN)" value={it.prepEn || ""}
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, prepEn: e.target.value } : x) })} />
+                          <textarea className="form-input si-prep" rows={2} placeholder="ပြင်ဆင်ရန် (မြန်မာ)" value={it.prepMy || ""}
+                            onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, prepMy: e.target.value } : x) })} />
                         </div>
                       </div>
                     ))}
-                    <button className="btn btn-ghost btn-sm" type="button" style={{ marginTop: 4 }} onClick={() => setSvcModal({ ...svcModal, items: [...svcModal.items, { name: "", nameEn: "", price: 0, image: "", detail: "", detailEn: "", prep: "", prepEn: "" }] })}>+ เพิ่มรายการ</button>
+                    <button className="btn btn-ghost btn-sm" type="button" style={{ marginTop: 4 }} onClick={() => setSvcModal({ ...svcModal, items: [...svcModal.items, { name: "", nameEn: "", nameMy: "", price: 0, image: "", detail: "", detailEn: "", detailMy: "", prep: "", prepEn: "", prepMy: "" }] })}>+ เพิ่มรายการ</button>
                   </div>
                 </div>
               </div>

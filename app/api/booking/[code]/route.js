@@ -11,5 +11,5 @@ export async function GET(_request, { params }) {
   const b = core.db.bookings.find((x) => x.code === code);
   if (!b) return NextResponse.json({ error: "ไม่พบรหัสการจองนี้" }, { status: 404 });
   const s = core.svc(b.serviceId) || { icon: "❓", name: "บริการที่ถูกลบ" };
-  return NextResponse.json({ booking: { code: b.code, qno: b.qno, service: s.name, serviceEn: s.nameEn || s.name, icon: s.icon, date: b.date, time: b.time, status: b.status, agencyCode: b.agencyCode, source: b.source } });
+  return NextResponse.json({ booking: { code: b.code, qno: b.qno, service: s.name, serviceEn: s.nameEn || s.name, serviceMy: s.nameMy, icon: s.icon, date: b.date, time: b.time, status: b.status, agencyCode: b.agencyCode, source: b.source } });
 }

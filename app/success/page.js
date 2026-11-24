@@ -145,7 +145,7 @@ export default function SuccessPage() {
     const lines = [
       C.hospitalName,
       `${L.ref}${b.code}`,
-      `${L.sumSvc}: ${pickSvc(lang, b.service, b.serviceEn)}`,
+      `${L.sumSvc}: ${pickSvc(lang, b.service, b.serviceEn, b.serviceMy)}`,
     ];
     if (b.date) lines.push(`${L.sumDate}: ${fmtFull(b.date, lang)} ${b.time}`);
     else lines.push(L.waitCall);
@@ -191,7 +191,7 @@ export default function SuccessPage() {
                     <div className="dt-line"><IconPhone /> {L.waitCall}</div>
                   </>
                 )}
-                <div className="svc-line"><SvcIcon icon={booking.icon} /> {pickSvc(lang, booking.service, booking.serviceEn)}</div>
+                <div className="svc-line"><SvcIcon icon={booking.icon} /> {pickSvc(lang, booking.service, booking.serviceEn, booking.serviceMy)}</div>
                 <div className="ref">{L.ref}<b>{booking.code}</b></div>
                 {booking.agencyCode ? <div className="ref">{L.viaAgency}<b>{booking.agencyCode}</b></div> : null}
                 <div className="ref">{L.status}<b>{booking.date

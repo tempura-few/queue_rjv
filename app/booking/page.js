@@ -261,7 +261,7 @@ export default function BookingPage() {
   // บริการประเภท "ให้ รพ. ติดต่อกลับ" — ไม่ต้องเลือกวัน/เวลา กรอกข้อมูลแล้วรอโทรกลับ (2 ขั้นตอน)
   const isCallback = !!(service && service.bookingMode === "callback");
   const STEP_LABELS = isCallback ? L.stepsCallback : L.stepsSlot;
-  const svcName = (s) => pickSvc(lang, s && s.name, s && s.nameEn);
+  const svcName = (s) => pickSvc(lang, s && s.name, s && s.nameEn, s && s.nameMy);
   const dayList = () => (lang === "en" ? fmtDaysEn(openDays) : lang === "my" ? fmtDaysMy(openDays) : fmtDays(openDays));
   const C = lang === "th" ? CONFIG : CONFIG[lang]; // ชื่อ รพ. ฯลฯ ตามภาษาที่เลือก
 
@@ -304,15 +304,20 @@ export default function BookingPage() {
   const canProceed = step === 1 ? !!(serviceId && (noItems || itemId)) : (step === 2 && !isCallback) ? !!(dateISO && time) : true;
   const nextLabel = (isCallback ? step === 2 : step === 3) ? (busy ? L.busy : isCallback ? L.sendCb : L.confirm) : L.next;
 
-  // หมวดหมู่ที่ไม่ซ้ำ เรียงตามลำดับที่พบ — ใช้สร้างแท็บกรอง (บริการไม่ตั้งหมวดจะอยู่ใต้ "ทั้งหมด" อย่างเดียว)
+  // หมวดหมู่ที่ไม่ซ้ำ เรียงตามลำดับที่พบ พร้อมคำแปล (categoryEn/My — บริการเดียวกันหลายตัวใช้หมวดเดียว = เอาค่าแรกที่ไม่ว่าง)
+  // ใช้สร้างแท็บกรอง (บริการไม่ตั้งหมวดจะอยู่ใต้ "ทั้งหมด" อย่างเดียว) — ค่ากรองยังใช้ชื่อไทยเป็น key, แสดงตามภาษา
   const categories = useMemo(() => {
-    const seen = [];
+    const seen = new Map();
     for (const s of services) {
       if (s.active === false) continue;
       const c = (s.category || "").trim();
-      if (c && !seen.includes(c)) seen.push(c);
+      if (!c) continue;
+      const e = seen.get(c) || { th: c, en: "", my: "" };
+      if (!e.en && s.categoryEn) e.en = String(s.categoryEn).trim();
+      if (!e.my && s.categoryMy) e.my = String(s.categoryMy).trim();
+      seen.set(c, e);
     }
-    return seen;
+    return [...seen.values()];
   }, [services]);
   // การ์ด = "รายการย่อย" แต่ละใบมีรูปของตัวเอง (ตรงตามแบบที่ต้องการ) —
   // บริการที่ไม่มีรายการย่อยจะแสดงเป็น 1 การ์ด (ใช้รูป/ชื่อบริการ) เพื่อให้ยังจองได้
@@ -326,8 +331,8 @@ export default function BookingPage() {
         for (const it of items) {
           cards.push({
             key: s.id + ":" + it.id, serviceId: s.id, itemId: it.id,
-            svcName: svcName(s), cat, name: pickSvc(lang, it.name, it.nameEn),
-            price: it.price, hasImage: !!it.hasImage, image: it.image, detail: pickSvc(lang, it.detail, it.detailEn) || "", prep: pickSvc(lang, it.prep, it.prepEn) || "", icon: s.icon,
+            svcName: svcName(s), cat, name: pickSvc(lang, it.name, it.nameEn, it.nameMy),
+            price: it.price, hasImage: !!it.hasImage, image: it.image, detail: pickSvc(lang, it.detail, it.detailEn, it.detailMy) || "", prep: pickSvc(lang, it.prep, it.prepEn, it.prepMy) || "", icon: s.icon,
           });
         }
       } else {
@@ -419,10 +424,10 @@ export default function BookingPage() {
     : (sumObj && sumObj.hasImage
       ? (sumIsItem ? `/api/service-image/${serviceId}?item=${itemId}` : `/api/service-image/${serviceId}`)
       : null);
-  const sumName = item ? pickSvc(lang, item.name, item.nameEn) : (service ? svcName(service) : "");
+  const sumName = item ? pickSvc(lang, item.name, item.nameEn, item.nameMy) : (service ? svcName(service) : "");
   const sumPrice = item ? item.price : null;
-  const sumDetail = (item && pickSvc(lang, item.detail, item.detailEn)) || "";
-  const sumPrep = (item && pickSvc(lang, item.prep, item.prepEn)) || "";
+  const sumDetail = (item && pickSvc(lang, item.detail, item.detailEn, item.detailMy)) || "";
+  const sumPrep = (item && pickSvc(lang, item.prep, item.prepEn, item.prepMy)) || "";
   const selectedSummary = service ? (
     <div className="sel-summary-wrap">
       <span className="sel-summary-label">{L.selPkg}</span>
@@ -471,7 +476,7 @@ export default function BookingPage() {
               <div className="cat-tabs" role="tablist" aria-label={L.s1h2}>
                 <button type="button" role="tab" aria-selected={catFilter === ""} className={"cat-tab" + (catFilter === "" ? " active" : "")} onClick={() => setCatFilter("")}>{L.catAll}</button>
                 {categories.map((c) => (
-                  <button type="button" role="tab" key={c} aria-selected={catFilter === c} className={"cat-tab" + (catFilter === c ? " active" : "")} onClick={() => setCatFilter(c)}>{c}</button>
+                  <button type="button" role="tab" key={c.th} aria-selected={catFilter === c.th} className={"cat-tab" + (catFilter === c.th ? " active" : "")} onClick={() => setCatFilter(c.th)}>{pickSvc(lang, c.th, c.en, c.my)}</button>
                 ))}
               </div>
             )}

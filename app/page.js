@@ -152,17 +152,17 @@ export default function HomePage() {
             <Link className="service-card" key={s.id} href={`/booking?service=${s.id}`}>
               <span className="svc-media">
                 {s.hasImage
-                  ? <img src={imgSrc} alt={pickSvc(lang, s.name, s.nameEn)} />
+                  ? <img src={imgSrc} alt={pickSvc(lang, s.name, s.nameEn, s.nameMy)} />
                   : <span className="svc-media-fallback"><SvcIcon icon={s.icon} /></span>}
                 {s.hasImage && (
                   <button type="button" className="pkg-zoom" title={L.zoomHint} aria-label={L.zoomHint}
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); setLightbox({ src: imgSrc, name: pickSvc(lang, s.name, s.nameEn), detail: pickSvc(lang, s.desc, s.descEn) }); }}>
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); setLightbox({ src: imgSrc, name: pickSvc(lang, s.name, s.nameEn, s.nameMy), detail: pickSvc(lang, s.desc, s.descEn, s.descMy) }); }}>
                     <ZoomIcon />
                   </button>
                 )}
               </span>
-              <h3>{pickSvc(lang, s.name, s.nameEn)}</h3>
-              <p>{pickSvc(lang, s.desc, s.descEn)}</p>
+              <h3>{pickSvc(lang, s.name, s.nameEn, s.nameMy)}</h3>
+              <p>{pickSvc(lang, s.desc, s.descEn, s.descMy)}</p>
               <span className="service-cta">{L.book}</span>
             </Link>
             );

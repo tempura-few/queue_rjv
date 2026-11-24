@@ -1399,7 +1399,7 @@ table.booking-table { width: 100%; border-collapse: collapse; min-width: 760px; 
   align-items: center;
   margin-bottom: 8px;
 }
-.svc-item-row.has-img { grid-template-columns: 56px 1fr 1fr 36px; } /* แถวรายการบริการที่มีคอลัมน์รูป */
+.svc-item-row.has-img { grid-template-columns: 56px 1fr 1fr 1fr 36px; } /* แถวรายการบริการที่มีคอลัมน์รูป: รูป | ชื่อ TH | EN | MM | ลบ */
 .svc-item-row.one-field { grid-template-columns: 1fr 36px; } /* แถวที่มีช่องเดียว + ปุ่มลบ (ตารางช่องทางผู้ป่วย) */
 .svc-item-row .si-en { font-size: 0.9rem; }
 /* ช่องรูปรายการย่อยในโมดัลหลังบ้าน */
@@ -1443,10 +1443,13 @@ table.booking-table { width: 100%; border-collapse: collapse; min-width: 760px; 
   color: var(--text);
 }
 .si-detail:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
-/* ช่องรายละเอียด 2 ภาษา (ไทย | English) ข้างกัน */
-.si-detail-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-/* ช่อง "การเตรียมตัวก่อนตรวจ" ต่อรายการ (ไทย | English) — กรอกแบบใดแสดงกล่องเขียวบนหน้าเว็บ */
-.si-prep-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+/* ช่องหมวดหมู่ EN/MM ข้างกัน (ไทยอยู่ช่องบนของมันเอง) */
+.cat-tr-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 640px) { .cat-tr-row { grid-template-columns: 1fr; } }
+/* ช่องรายละเอียด 3 ภาษา (ไทย | English | မြန်မာ) ข้างกัน */
+.si-detail-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+/* ช่อง "การเตรียมตัวก่อนตรวจ" ต่อรายการ (ไทย | English | မြန်မာ) — กรอกแบบใดแสดงกล่องเขียวบนหน้าเว็บ */
+.si-prep-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 6px; }
 .si-prep { font-size: 0.84rem; padding: 7px 12px; }
 @media (max-width: 640px) { .si-detail-row, .si-prep-row { grid-template-columns: 1fr; } }
 .btn-remove-item {
