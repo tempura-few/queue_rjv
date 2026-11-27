@@ -113,7 +113,7 @@ export default function HomePage() {
 
   useEffect(() => {
     document.title = L.title;
-    api("/api/services")
+    api("/api/services") // default = มุมมองผู้ป่วย public (ไม่ขึ้นกับ role) — admin ล็อกอินค้างก็เห็นเท่าผู้ป่วย
       .then(({ services }) => setServices(services))
       .catch(() => setError(L.loadErr));
   }, [lang]);

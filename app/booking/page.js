@@ -283,7 +283,7 @@ export default function BookingPage() {
     api("/api/config").then(({ daysAhead }) => {
       setDaysAheadCfg(daysAhead);
     }).catch(() => {});
-    api("/api/services").then(({ services }) => {
+    api("/api/services").then(({ services }) => { // default = มุมมองผู้ป่วย public (กรอง frontHidden, ไม่ขึ้นกับ role)
       setServices(services);
       // ลิงก์จากหน้าแรกส่ง ?service=<id> มา — เลือกบริการ+รายการแรก และตั้งแท็บ filter ตามหมวดหมู่ของบริการนั้นด้วย
       const preset = new URLSearchParams(window.location.search).get("service");

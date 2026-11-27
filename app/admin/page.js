@@ -247,7 +247,7 @@ export default function AdminPage() {
         setMe(user);
         document.title = "หน้าเจ้าหน้าที่ — " + CONFIG.hospitalName;
       } catch { router.replace("/login"); return; }
-      const [a, b] = await Promise.all([api("/api/services"), api("/api/slots")]);
+      const [a, b] = await Promise.all([api("/api/services?view=admin"), api("/api/slots")]); // ชุดเต็มหลังบ้าน — ต้องมีสิทธิ์ services.manage
       api("/api/agencies").then(({ agencies: ag }) => setAgencies(ag)).catch(() => {}); // ครั้งแรกจะ seed จาก config + โค้ดที่พบในคิวให้อัตโนมัติ
       setServices(a.services);
       setSvcVersion(a.version ?? 0);
@@ -709,7 +709,7 @@ export default function AdminPage() {
         // ข้อมูลถูกแก้โดยผู้อื่น/แท็บอื่นก่อนหน้า — โหลดของล่าสุดมาแทนทันที (กันถือข้อมูลเก่าค้างไว้)
         // แล้วให้ผู้ใช้ตรวจทาน/กดบันทึกใหม่ บนฐานข้อมูลล่าสุดแทนของเก่า
         alert(err.message);
-        try { const a = await api("/api/services"); setServices(a.services); setSvcVersion(a.version ?? 0); } catch {}
+        try { const a = await api("/api/services?view=admin"); setServices(a.services); setSvcVersion(a.version ?? 0); } catch {}
       } else alert(err.message);
       return false;
     }

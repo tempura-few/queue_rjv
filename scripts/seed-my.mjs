@@ -93,7 +93,7 @@ const api = async (path, opts = {}, token) => {
 };
 
 const { token } = await api("/api/login", { method: "POST", body: JSON.stringify({ username: USER, password: PASS }) });
-const { services, version } = await api("/api/services", {}, token);
+const { services, version } = await api("/api/services?view=admin", {}, token); // ชุดเต็ม (ต้องสิทธิ์ admin)
 
 let nCat = 0, nDetail = 0, nSvc = 0, nItem = 0;
 const unknown = new Set();

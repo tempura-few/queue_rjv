@@ -40,7 +40,7 @@ const CATS = {
   const { token } = await login.json();
   const H = { Authorization: "Bearer " + token };
 
-  const { services, version } = await (await fetch(BASE + "/api/services", { headers: H })).json();
+  const { services, version } = await (await fetch(BASE + "/api/services?view=admin", { headers: H })).json(); // ชุดเต็ม (ต้องสิทธิ์ admin)
   let catSet = 0, svcImg = 0, itemImg = 0;
   for (const s of services) {
     delete s.hasImage; // hasImage เป็นค่าคำนวณตอน GET — ไม่ควรเก็บลงฐานข้อมูล
