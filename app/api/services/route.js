@@ -28,7 +28,8 @@ export async function GET(request) {
     if (isDataImg(s.image)) { const { image, ...rest } = s; return { ...rest, items, hasImage }; } // ผู้ป่วย: ตัด base64
     return { ...s, items, hasImage };
   });
-  return NextResponse.json({ services: list });
+  // version: เลขเวอร์ชันของชุดบริการ — ฝั่งหลังบ้านต้องส่งกลับมาตอน PUT เพื่อตรวจว่าไม่ได้ถือข้อมูลเก่า (กันบันทึกทับ)
+  return NextResponse.json({ services: list, version: Number(core.db.settings.svcVersion) || 0 });
 }
 
 export async function PUT(request) {
@@ -41,6 +42,8 @@ export async function PUT(request) {
   for (const s of body.services) {
     if (!s.id || !String(s.name || "").trim())
       return NextResponse.json({ error: `ข้อมูลบริการ "${s.name || s.id}" ไม่ครบ (ต้องมีชื่อ)` }, { status: 400 });
+    const le = lengthError(s); // ตรวจความยาวก่อนเขียน — กัน "Data too long" จาก DB (500) ให้เป็น 400 ที่อ่านรู้เรื่อง
+    if (le) return NextResponse.json({ error: `บริการ "${String(s.name || s.id).slice(0, 30)}": ${le}` }, { status: 400 });
     if (s.items != null && !Array.isArray(s.items))
       return NextResponse.json({ error: "รายการย่อยต้องเป็นรายการ (array)" }, { status: 400 }); // ไม่มีรายการย่อย (0 รายการ) ก็ได้ — optional
     // รูปของรายการย่อย (optional): เป็น base64 data-URL หรือ path รูปใน public/ (เช่น /pkg-images/x.jpg)
@@ -73,8 +76,103 @@ export async function PUT(request) {
     if (s.category != null && typeof s.category !== "string")
       return NextResponse.json({ error: "หมวดหมู่ต้องเป็นข้อความ" }, { status: 400 });
   }
+  // ---------- กันบันทึกทับ (optimistic concurrency) ----------
+  // PUT ส่งทับทั้งชุด: แท็บเก่าที่ค้างไว้ (หรืออีกคน) กดบันทึก = ทับงานที่คนอื่นแก้ไปก่อน
+  // ทุกคำขอต้องอ้าง version ที่โหลดมา — ไม่ตรง/ไม่ส่ง = ปฏิเสธ (409) ให้ refresh ก่อน
+  const cur = Number(core.db.settings.svcVersion) || 0;
+  if (!Number.isInteger(body.version) || body.version !== cur)
+    return NextResponse.json({ error: "ข้อมูลบริการถูกแก้ไขโดยผู้อื่นหรือแท็บอื่นก่อนหน้า — ระบบไม่บันทึกทับ กรุณาปิดหน้าต่างนี้แล้วเปิดใหม่ (หรือกดบันทึกอีกครั้งหลังระบบโหลดข้อมูลล่าสุด) เพื่อตรวจทานก่อนบันทึก", version: cur }, { status: 409 });
+  const summary = diffServices(core.db.services, body.services); // diff ก่อนทับของเดิม — log ต้องบอกว่า "แก้อะไร จากอะไร เป็นอะไร"
+  core.db.settings.svcVersion = cur + 1; // จองเวอร์ชันทันที (sync ไม่มี await คั่น) — กันสองคำขอผ่านด่านตรวจพร้อมกัน
+  await core.store.saveSettings(); // persist เวอร์ชันก่อน (ก้อนเล็ก เชื่อถือได้) — แยกจาก tx ของบริการ
+  const prev = core.db.services;
   core.db.services = body.services;
-  await core.store.replaceServices();
-  await core.audit(user, "services_update", body.services.map((s) => s.name).join(", "));
-  return NextResponse.json({ services: core.db.services });
+  try {
+    await core.store.replaceServices(); // atomic (tx): ล้มเหลว → DB rollback ทั้งก้อน
+  } catch (e) {
+    core.db.services = prev; // คืน memory ให้ตรงกับ DB ที่ rollback แล้ว — GET ต้องไม่โชว์ข้อมูลที่ไม่ได้ persist
+    throw e;
+  }
+  await core.audit(user, "services_update", summary + ` (ip ${core.ipOf(request)})`);
+  return NextResponse.json({ services: core.db.services, version: cur + 1 });
+}
+
+// ---------- ตรวจความยาวฟิลด์ (กัน "Data too long") ----------
+// เพดานตรงคอลัมน์ DB หลังขยาย: name/category 255 ตัวอักษร · icon 16 · desc เป็น TEXT (ตรวจเป็นไบต์เผื่อ packet)
+const LEN_LIMITS = { name: 255, nameEn: 255, nameMy: 255, category: 255, categoryEn: 255, categoryMy: 255, icon: 16 };
+const LEN_LABELS = { name: "ชื่อบริการ", nameEn: "ชื่อบริการ (EN)", nameMy: "ชื่อบริการ (MY)", category: "หมวดหมู่", categoryEn: "หมวดหมู่ (EN)", categoryMy: "หมวดหมู่ (MY)", icon: "ไอคอน" };
+const DESC_MAX_BYTES = 60000; // TEXT จุ 65535 ไบต์ — เผื่อเหลือ
+function lengthError(s) {
+  for (const [k, max] of Object.entries(LEN_LIMITS)) {
+    const v = s[k];
+    if (typeof v === "string" && v.length > max)
+      return `${LEN_LABELS[k]}ยาวเกิน ${max} ตัวอักษร (ปัจจุบัน ${v.length}) — กรุณาตัดให้สั้นลง`;
+  }
+  for (const [k, lab] of [["desc", "คำอธิบาย"], ["descEn", "คำอธิบาย (EN)"], ["descMy", "คำอธิบาย (MY)"]]) {
+    const v = s[k];
+    if (typeof v === "string" && Buffer.byteLength(v, "utf8") > DESC_MAX_BYTES)
+      return `${lab}ยาวเกินไป (${Buffer.byteLength(v, "utf8")} ไบต์, สูงสุด ${DESC_MAX_BYTES}) — กรุณาตัดให้สั้นลง`;
+  }
+  return null;
+}
+
+// ---------- diff สำหรับ audit log ----------
+// บันทึก "สิ่งที่เปลี่ยน" รายฟิลด์ต่อบริการ — เอาไว้ไล่ย้อนว่าใครทับข้อมูลอะไรตอนไหน
+// (PUT ส่งทับทั้งชุด: แท็บเก่าที่ค้างไว้กดบันทึก = ทับงานคนอื่น — ไม่มี diff จะหาต้นเหตุไม่เจอเลย)
+// รูปเก็บเป็น base64 ก้อนใหญ่ → จดแค่ว่า "เปลี่ยนรูป" ไม่จดเนื้อรูป
+const clip = (s, n = 30) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n) + "…" : (t || "(ว่าง)"); };
+const imgDesc = (v) => (!v ? "ไม่มี" : isDataImg(v) ? "รูปอัปโหลด" : String(v));
+const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// audit.detail เป็น VARBINARY(2048) และถูกเข้ารหัส (base64 ขยาย ~4/3 + ส่วนหัว) — ตัดตามไบต์เผื่อเหลือ
+const clipBytes = (s, max = 1100) => {
+  if (Buffer.byteLength(s, "utf8") <= max) return s;
+  let lo = 0, hi = s.length;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (Buffer.byteLength(s.slice(0, mid), "utf8") <= max) lo = mid; else hi = mid - 1; }
+  return s.slice(0, lo) + "…";
+};
+
+function diffOne(o, n) {
+  const c = [];
+  const txt = (label, a, b) => { if (String(a ?? "") !== String(b ?? "")) c.push(`${label} "${clip(a)}"→"${clip(b)}"`); };
+  txt("ชื่อ", o.name, n.name);
+  txt("รายละเอียด", o.desc, n.desc);
+  txt("ชื่อ EN", o.nameEn, n.nameEn);
+  txt("รายละเอียด EN", o.descEn, n.descEn);
+  txt("ชื่อ MY", o.nameMy, n.nameMy);
+  txt("รายละเอียด MY", o.descMy, n.descMy);
+  txt("หมวดหมู่", o.category, n.category);
+  if ((o.capacity || 4) !== (n.capacity || 4)) c.push(`ความจุ ${o.capacity || 4}→${n.capacity || 4}`);
+  if ((o.bookingMode || "slot") !== (n.bookingMode || "slot")) c.push(`ประเภท ${o.bookingMode || "slot"}→${n.bookingMode || "slot"}`);
+  if ((o.active !== false) !== (n.active !== false)) c.push(n.active === false ? "ปิดรับจอง" : "เปิดรับจอง");
+  if (String(o.image || "") !== String(n.image || ""))
+    c.push(isDataImg(o.image) && isDataImg(n.image) ? "เปลี่ยนรูปบริการ" : `รูปบริการ ${imgDesc(o.image)}→${imgDesc(n.image)}`);
+  if (!sameJson(o.slots, n.slots) || !sameJson(o.slotsByDay, n.slotsByDay) || !sameJson(o.days, n.days)) c.push("เปลี่ยนวัน/เวลาให้บริการ");
+  // รายการย่อย — จับคู่ด้วย id (หน้าหลังบ้านคง id เดิมของแถวที่ไม่ได้เพิ่ม)
+  const oi = Array.isArray(o.items) ? o.items : [], ni = Array.isArray(n.items) ? n.items : [];
+  const om = new Map(oi.map((x) => [x.id, x]));
+  for (const it of ni) {
+    const p = om.get(it.id);
+    if (!p) { c.push(`+รายการใหม่ "${clip(it.name)}"`); continue; }
+    if (String(p.name || "") !== String(it.name || "")) c.push(`รายการ "${clip(p.name)}"→"${clip(it.name)}"`);
+    if ((p.price || 0) !== (it.price || 0)) c.push(`"${clip(it.name, 15)}" ราคา ${p.price || 0}→${it.price || 0}`);
+    if (String(p.image || "") !== String(it.image || "")) c.push(`"${clip(it.name, 15)}" เปลี่ยนรูป`);
+    if (["detail", "detailEn", "detailMy", "prep", "prepEn", "prepMy"].some((k) => String(p[k] ?? "") !== String(it[k] ?? "")))
+      c.push(`"${clip(it.name, 15)}" เปลี่ยนรายละเอียด/เตรียมตัว`);
+  }
+  const nset = new Set(ni.map((x) => x.id));
+  for (const p of oi) if (!nset.has(p.id)) c.push(`−ลบรายการ "${clip(p.name)}"`);
+  return c;
+}
+
+function diffServices(oldList, newList) {
+  const parts = [];
+  const om = new Map(oldList.map((s) => [s.id, s]));
+  for (const n of newList) {
+    const o = om.get(n.id);
+    if (!o) { parts.push(`+เพิ่มบริการใหม่ "${clip(n.name)}"`); continue; }
+    const c = diffOne(o, n);
+    if (c.length) parts.push(`[${clip(o.name, 20)}] ${c.join(", ")}`);
+  }
+  for (const o of oldList) if (!newList.some((n) => n.id === o.id)) parts.push(`−ลบบริการ "${clip(o.name)}"`);
+  return clipBytes(parts.join(" · ")) || "บันทึกโดยไม่มีการเปลี่ยนแปลง";
 }

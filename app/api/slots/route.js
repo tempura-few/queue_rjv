@@ -16,8 +16,10 @@ export async function PUT(request) {
   const body = await request.json().catch(() => ({}));
   if (!Array.isArray(body.slots) || !body.slots.length || body.slots.some((t) => !/^\d{2}:\d{2}$/.test(t)))
     return NextResponse.json({ error: "รูปแบบช่วงเวลาไม่ถูกต้อง" }, { status: 400 });
+  const before = core.db.slots.join(","); // log เก่า→ใหม่ — ไล่ย้อนได้ว่าใครเปลี่ยนช่วงเวลาตอนไหน
   core.db.slots = [...new Set(body.slots)].sort();
   await core.store.replaceSlots();
-  await core.audit(user, "slots_update", core.db.slots.join(","));
+  const after = core.db.slots.join(",");
+  await core.audit(user, "slots_update", before === after ? after : `${before} → ${after}`);
   return NextResponse.json({ slots: core.db.slots });
 }

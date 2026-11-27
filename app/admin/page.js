@@ -79,6 +79,7 @@ export default function AdminPage() {
   const router = useRouter();
   const [me, setMe] = useState(null);
   const [services, setServices] = useState([]);
+  const [svcVersion, setSvcVersion] = useState(0); // เวอร์ชันชุดบริการที่โหลดมา — ส่งกลับตอน PUT กันบันทึกทับข้อมูลที่ถูกแก้ไปก่อน
   const [globalSlots, setGlobalSlots] = useState([]);
   const [tab, setTab] = useState("queue");
   // ตัวกรองวันที่ 2 โหมด: "single" = วันเดียว / "range" = ช่วงจาก–ถึง
@@ -249,6 +250,7 @@ export default function AdminPage() {
       const [a, b] = await Promise.all([api("/api/services"), api("/api/slots")]);
       api("/api/agencies").then(({ agencies: ag }) => setAgencies(ag)).catch(() => {}); // ครั้งแรกจะ seed จาก config + โค้ดที่พบในคิวให้อัตโนมัติ
       setServices(a.services);
+      setSvcVersion(a.version ?? 0);
       setGlobalSlots(b.slots);
       api("/api/config").then(({ daysAhead, upcoming, channels, retentionDays }) => {
         setDaysAheadVal(daysAhead);
@@ -697,10 +699,20 @@ export default function AdminPage() {
   // ---------- จัดการบริการ ----------
   async function saveServicesList(list) {
     try {
-      const { services: sv } = await api("/api/services", { method: "PUT", body: JSON.stringify({ services: list }) });
-      setServices(sv);
+      const res = await api("/api/services", { method: "PUT", body: JSON.stringify({ services: list, version: svcVersion }) });
+      setServices(res.services);
+      setSvcVersion(res.version ?? svcVersion);
       fetchQueuePage(queue.page, queue.size);
-    } catch (err) { alert(err.message); }
+      return true;
+    } catch (err) {
+      if (err.status === 409) {
+        // ข้อมูลถูกแก้โดยผู้อื่น/แท็บอื่นก่อนหน้า — โหลดของล่าสุดมาแทนทันที (กันถือข้อมูลเก่าค้างไว้)
+        // แล้วให้ผู้ใช้ตรวจทาน/กดบันทึกใหม่ บนฐานข้อมูลล่าสุดแทนของเก่า
+        alert(err.message);
+        try { const a = await api("/api/services"); setServices(a.services); setSvcVersion(a.version ?? 0); } catch {}
+      } else alert(err.message);
+      return false;
+    }
   }
   // ---------- จัดการตัวแทน (master data) ----------
   async function saveAgenciesList(list, genFor) {
@@ -795,6 +807,7 @@ export default function AdminPage() {
     if (mode !== "callback" && !dayList.length) { alert(perDay ? "ต้องตั้งเวลาอย่างน้อย 1 วัน (โหมดรายวัน)" : "ต้องเลือกวันให้บริการอย่างน้อย 1 วัน"); return; }
     if (m.id) {
       const s = list.find((x) => x.id === m.id);
+      if (!s) { alert("บริการนี้ถูกลบโดยผู้อื่นแล้ว — กรุณาปิดหน้าต่างแก้ไขแล้วตรวจทานรายการบริการใหม่"); setSvcModal(null); return; }
       Object.assign(s, { icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, nameMy, descMy, image, category, categoryEn, categoryMy, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode });
       s.items = rows.map((r, idx) => ({ id: s.items[idx] ? s.items[idx].id : `${s.id}-it${idx}-${Date.now().toString(36)}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, nameMy: (r.nameMy || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, detailMy: (r.detailMy || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, prepMy: (r.prepMy || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) }));
       if (mode !== "callback") {
@@ -815,10 +828,8 @@ export default function AdminPage() {
         ...(mode !== "callback" && dayList.length < 7 ? { days: dayList } : {}),
       });
     }
-    try {
-      await saveServicesList(list);
-      setSvcModal(null);
-    } catch (err) { alert(err.message); }
+    const ok = await saveServicesList(list);
+    if (ok) setSvcModal(null); // บันทึกไม่สำเร็จ (เช่น ชนกับคนอื่น — 409) คงหน้าต่างไว้ให้ตรวจทานแล้วบันทึกใหม่บนข้อมูลล่าสุด
   }
   // อ่านไฟล์รูป → ย่อให้กว้างไม่เกิน MAX_W แล้ว export เป็น JPEG base64 data-URL
   // (กันข้อมูลบวมในฐานข้อมูล — รูปใหญ่หลาย MB จะเหลือหลัก ~100KB)
@@ -2313,31 +2324,31 @@ export default function AdminPage() {
                 </div>
                 <div className={"form-field" + (svcModal.invalid && !svcModal.name.trim() ? " invalid" : "")}>
                   <label>ชื่อบริการ *</label>
-                  <input className="form-input" value={svcModal.name} onChange={(e) => setSvcModal({ ...svcModal, name: e.target.value })} />
+                  <input className="form-input" maxLength={255} value={svcModal.name} onChange={(e) => setSvcModal({ ...svcModal, name: e.target.value })} />
                   <span className="err">กรุณาใส่ชื่อบริการ</span>
                 </div>
                 <div className="form-field"><label>ชื่อบริการ — English (แสดงตอนผู้ป่วยสลับภาษา EN)</label>
-                  <input className="form-input" placeholder="เช่น Health Check-up" value={svcModal.nameEn} onChange={(e) => setSvcModal({ ...svcModal, nameEn: e.target.value })} />
+                  <input className="form-input" maxLength={255} placeholder="เช่น Health Check-up" value={svcModal.nameEn} onChange={(e) => setSvcModal({ ...svcModal, nameEn: e.target.value })} />
                 </div>
                 <div className="form-field"><label>ชื่อบริการ — မြန်မာ (Burmese)</label>
-                  <input className="form-input" placeholder="ကျန်းမာရေး စစ်ဆေးမှုများ" value={svcModal.nameMy} onChange={(e) => setSvcModal({ ...svcModal, nameMy: e.target.value })} />
+                  <input className="form-input" maxLength={255} placeholder="ကျန်းမာရေး စစ်ဆေးမှုများ" value={svcModal.nameMy} onChange={(e) => setSvcModal({ ...svcModal, nameMy: e.target.value })} />
                 </div>
                 <div className="form-field"><label>คำอธิบายสั้น ๆ</label>
-                  <input className="form-input" value={svcModal.desc} onChange={(e) => setSvcModal({ ...svcModal, desc: e.target.value })} />
+                  <input className="form-input" maxLength={20000} value={svcModal.desc} onChange={(e) => setSvcModal({ ...svcModal, desc: e.target.value })} />
                 </div>
                 <div className="form-field"><label>คำอธิบาย — English</label>
-                  <input className="form-input" placeholder="Annual health check-up packages…" value={svcModal.descEn} onChange={(e) => setSvcModal({ ...svcModal, descEn: e.target.value })} />
+                  <input className="form-input" maxLength={20000} placeholder="Annual health check-up packages…" value={svcModal.descEn} onChange={(e) => setSvcModal({ ...svcModal, descEn: e.target.value })} />
                 </div>
                 <div className="form-field"><label>คำอธิบาย — မြန်မာ (Burmese)</label>
-                  <input className="form-input" placeholder="နှစ်စဉ် ကျန်းမာရေး စစ်ဆေးမှု ပက်ကေ့ချ်များ…" value={svcModal.descMy} onChange={(e) => setSvcModal({ ...svcModal, descMy: e.target.value })} />
+                  <input className="form-input" maxLength={20000} placeholder="နှစ်စဉ် ကျန်းမာရေး စစ်ဆေးမှု ပက်ကေ့ချ်များ…" value={svcModal.descMy} onChange={(e) => setSvcModal({ ...svcModal, descMy: e.target.value })} />
                 </div>
                 <div className="form-field"><label>หมวดหมู่ (แสดงเป็นแท็บกรองบนหน้าจอง — เว้นว่างได้)</label>
-                  <input className="form-input" placeholder="เช่น ตรวจสุขภาพ, ทันตกรรม, ความงาม" value={svcModal.category} onChange={(e) => setSvcModal({ ...svcModal, category: e.target.value })} />
+                  <input className="form-input" maxLength={255} placeholder="เช่น ตรวจสุขภาพ, ทันตกรรม, ความงาม" value={svcModal.category} onChange={(e) => setSvcModal({ ...svcModal, category: e.target.value })} />
                 </div>
                 <div className="form-field"><label>หมวดหมู่ — English / မြန်မာ (แท็บกรองตามภาษา — เว้นว่างได้)</label>
                   <div className="cat-tr-row">
-                    <input className="form-input" placeholder="Category (English)" value={svcModal.categoryEn} onChange={(e) => setSvcModal({ ...svcModal, categoryEn: e.target.value })} />
-                    <input className="form-input" placeholder="အမျိုးအစား (မြန်မာ)" value={svcModal.categoryMy} onChange={(e) => setSvcModal({ ...svcModal, categoryMy: e.target.value })} />
+                    <input className="form-input" maxLength={255} placeholder="Category (English)" value={svcModal.categoryEn} onChange={(e) => setSvcModal({ ...svcModal, categoryEn: e.target.value })} />
+                    <input className="form-input" maxLength={255} placeholder="အမျိုးအစား (မြန်မာ)" value={svcModal.categoryMy} onChange={(e) => setSvcModal({ ...svcModal, categoryMy: e.target.value })} />
                   </div>
                 </div>
                 <div className="form-field"><label>รูปบริการ (แสดงบนการ์ดหน้าแรก/หน้าจอง — ไม่บังคับ)</label>

@@ -93,7 +93,7 @@ const api = async (path, opts = {}, token) => {
 };
 
 const { token } = await api("/api/login", { method: "POST", body: JSON.stringify({ username: USER, password: PASS }) });
-const { services } = await api("/api/services", {}, token);
+const { services, version } = await api("/api/services", {}, token);
 
 let nCat = 0, nDetail = 0, nSvc = 0, nItem = 0;
 const unknown = new Set();
@@ -123,6 +123,6 @@ for (const s of services) {
   }
 }
 
-await api("/api/services", { method: "PUT", body: JSON.stringify({ services }) }, token);
+await api("/api/services", { method: "PUT", body: JSON.stringify({ services, version }) }, token); // version: กันบันทึกทับ (API บังคับ)
 console.log(`✓ หมวดหมู่ ${nCat} บริการ · ชื่อ+detailMy แพ็กเกจ ${nDetail} · ชื่อบริการ ${nSvc} · ชื่อรายการย่อย ${nItem}`);
 if (unknown.size) console.log("⚠ ใช้บรรทัดอังกฤษแทน (ไม่พบในพจนานุกรม):", [...unknown].join(" | "));

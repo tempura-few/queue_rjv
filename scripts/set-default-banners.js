@@ -40,7 +40,7 @@ const CATS = {
   const { token } = await login.json();
   const H = { Authorization: "Bearer " + token };
 
-  const { services } = await (await fetch(BASE + "/api/services", { headers: H })).json();
+  const { services, version } = await (await fetch(BASE + "/api/services", { headers: H })).json();
   let catSet = 0, svcImg = 0, itemImg = 0;
   for (const s of services) {
     delete s.hasImage; // hasImage เป็นค่าคำนวณตอน GET — ไม่ควรเก็บลงฐานข้อมูล
@@ -61,7 +61,7 @@ const CATS = {
   }
   const put = await fetch(BASE + "/api/services", {
     method: "PUT", headers: { ...H, "Content-Type": "application/json" },
-    body: JSON.stringify({ services }),
+    body: JSON.stringify({ services, version }), // version: กันบันทึกทับ — ต้องอ้างเวอร์ชันที่โหลดมา (API บังคับ)
   });
   if (!put.ok) { console.error("บันทึกไม่สำเร็จ:", put.status, await put.text()); process.exit(1); }
   console.log(`✓ ติดตั้งหน้าตาเริ่มต้น: หมวดหมู่ ${catSet} บริการ · รูปบริการ ${svcImg} · รูป+รายละเอียดรายการย่อย ${itemImg}`);
