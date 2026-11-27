@@ -14,7 +14,9 @@ const hasImg = (v) => isDataImg(v) || isPathImg(v);
 export async function GET(request) {
   await core.ensureInit();
   const user = core.userFromRequest(request);
-  const base = user ? core.db.services : core.db.services.filter((s) => s.active !== false);
+  // หน้าบ้าน (ไม่ล็อกอิน): ซ่อนบริการที่ปิดจอง (active=false) หรือตั้ง "ซ่อนหน้าบ้าน" (frontHidden)
+  // frontHidden ซ่อนเฉพาะการแสดงผลหน้าบ้าน — admin ยังเห็น/เลือกจองได้ปกติ (ต่างจาก active ที่ปิดจองจริง)
+  const base = user ? core.db.services : core.db.services.filter((s) => s.active !== false && !s.frontHidden);
   const mapItem = (it) => {
     const hasImage = hasImg(it.image);
     if (user) return { ...it, hasImage };
@@ -51,6 +53,8 @@ export async function PUT(request) {
       return NextResponse.json({ error: `รูปของรายการย่อยใน "${s.name}" ไม่ถูกต้อง (ต้องเป็นไฟล์รูป)` }, { status: 400 });
     if (s.bookingMode != null && !["slot", "callback"].includes(s.bookingMode))
       return NextResponse.json({ error: "ประเภทบริการไม่ถูกต้อง (slot = เลือกวัน–เวลา / callback = ไม่มีเวลานัด)" }, { status: 400 });
+    if (s.frontHidden != null && typeof s.frontHidden !== "boolean")
+      return NextResponse.json({ error: "ค่าซ่อนหน้าบ้านไม่ถูกต้อง (ต้องเป็น true/false)" }, { status: 400 });
     if (s.slots && (!Array.isArray(s.slots) || !s.slots.length || s.slots.some((t) => !/^\d{2}:\d{2}$/.test(t))))
       return NextResponse.json({ error: "รูปแบบช่วงเวลาของบริการไม่ถูกต้อง" }, { status: 400 });
     // เวลารายวัน (optional): { "1": ["08:00", ...], ... } คีย์ 0–6 ตาม getDay() — วันที่เว้นไว้/รายการว่าง = ไม่ให้บริการวันนั้น
@@ -144,6 +148,7 @@ function diffOne(o, n) {
   if ((o.capacity || 4) !== (n.capacity || 4)) c.push(`ความจุ ${o.capacity || 4}→${n.capacity || 4}`);
   if ((o.bookingMode || "slot") !== (n.bookingMode || "slot")) c.push(`ประเภท ${o.bookingMode || "slot"}→${n.bookingMode || "slot"}`);
   if ((o.active !== false) !== (n.active !== false)) c.push(n.active === false ? "ปิดรับจอง" : "เปิดรับจอง");
+  if (!!o.frontHidden !== !!n.frontHidden) c.push(n.frontHidden ? "ซ่อนหน้าบ้าน" : "โชว์หน้าบ้าน");
   if (String(o.image || "") !== String(n.image || ""))
     c.push(isDataImg(o.image) && isDataImg(n.image) ? "เปลี่ยนรูปบริการ" : `รูปบริการ ${imgDesc(o.image)}→${imgDesc(n.image)}`);
   if (!sameJson(o.slots, n.slots) || !sameJson(o.slotsByDay, n.slotsByDay) || !sameJson(o.days, n.days)) c.push("เปลี่ยนวัน/เวลาให้บริการ");

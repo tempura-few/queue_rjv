@@ -881,6 +881,7 @@ export default function AdminPage() {
     const target = list.find((x) => x.id === id);
     if (act === "edit") return openSvcModal(s);
     if (act === "toggle") target.active = target.active === false ? true : false;
+    if (act === "toggleFront") target.frontHidden = target.frontHidden ? undefined : true; // ซ่อนเฉพาะหน้าบ้าน — admin ยังเลือกจองได้
     if (act === "delete") {
       const used = (await api("/api/bookings?service=" + id)).stats.total;
       if (!confirm(used ? `มีคิว ${used} รายการอ้างถึงบริการนี้ — ยืนยันการลบ?` : `ลบบริการ "${s.name}"?`)) return;
@@ -1804,10 +1805,11 @@ export default function AdminPage() {
                     <td>{s.bookingMode === "callback" ? "—" : s.slotsByDay
                       ? <><b>รายวัน</b><span className="td-sub">{DAY_ORDER.filter((d) => (s.slotsByDay[String(d)] || []).length).map((d) => `${DAY_LABELS[d]} ${s.slotsByDay[String(d)].length} ช่วง`).join(" · ")}</span></>
                       : s.slots ? <><b>{s.slots.length} ช่วง</b> (เฉพาะ)<span className="td-sub">{s.slots[0]}–{s.slots[s.slots.length - 1]}</span></> : <>{globalSlots.length} ช่วง (กลาง)</>}</td>
-                    <td>{s.active === false ? <span className="badge badge-cancelled">ปิดชั่วคราว</span> : <span className="badge badge-confirmed">เปิดจองได้</span>}</td>
+                    <td>{s.active === false ? <span className="badge badge-cancelled">ปิดชั่วคราว</span> : <span className="badge badge-confirmed">เปิดจองได้</span>}{s.frontHidden ? <span className="badge badge-cancelled" style={{ marginLeft: 4 }}>ซ่อนหน้าบ้าน</span> : null}</td>
                     <td><div className="row-actions">
                       <button className="btn-confirm" onClick={() => svcAction("edit", s.id)}>แก้ไข</button>
                       <button className="btn-cancel-row" onClick={() => svcAction("toggle", s.id)}>{s.active === false ? "เปิดใช้" : "ปิด"}</button>
+                      <button className="btn-cancel-row" onClick={() => svcAction("toggleFront", s.id)} title="ซ่อน/โชว์บนหน้าเว็บผู้ป่วย — admin ยังเลือกจองได้">{s.frontHidden ? "โชว์หน้าบ้าน" : "ซ่อนหน้าบ้าน"}</button>
                       <button className="btn-cancel-row" onClick={() => svcAction("delete", s.id)}>ลบ</button>
                     </div></td>
                   </tr>
