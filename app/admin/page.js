@@ -1982,7 +1982,7 @@ export default function AdminPage() {
       <Modal show={!!walkin} onClose={() => setWalkin(null)} wide>
         {walkin && (
           <>
-            <h2><IconWalkin /> รับคิวผู้ป่วย walk-in</h2>
+            <h2><IconWalkin /> จองคิว / รับคิวหน้าเคาน์เตอร์</h2>
             <p className="hint">กรอกสั้นๆ ให้ครบแล้วกดบันทึก — ค่าเริ่มต้นเป็นวันนี้ เลือกวันอื่นได้ถ้าผู้ป่วยนัดมาลงทะเบียนล่วงหน้า</p>
             <form onSubmit={submitWalkin} noValidate>
               <div className="form-grid">
