@@ -242,16 +242,28 @@ export default function AdminPage() {
   // ---------- เริ่มระบบ ----------
   useEffect(() => {
     (async () => {
+      let user;
       try {
-        const { user } = await api("/api/me");
+        ({ user } = await api("/api/me"));
         setMe(user);
         document.title = "หน้าเจ้าหน้าที่ — " + CONFIG.hospitalName;
       } catch { router.replace("/login"); return; }
-      const [a, b] = await Promise.all([api("/api/services?view=admin"), api("/api/slots")]); // ชุดเต็มหลังบ้าน — ต้องมีสิทธิ์ services.manage
+      try {
+        // admin ดึงชุดเต็มไว้แก้ไข (view=admin ต้อง services.manage) — เจ้าหน้าที่อื่น (cs/sale/agency)
+        // ดึงชุดรับคิว view=staff (ครบทุกบริการ ตัด base64) ไม่งั้นโดน 403 แล้วทั้งหน้าโหลดไม่ได้
+        const [a, b] = await Promise.all([
+          api(can(user.role, "services.manage") ? "/api/services?view=admin" : "/api/services?view=staff"),
+          api("/api/slots"),
+        ]);
+        setServices(a.services);
+        setSvcVersion(a.version ?? 0);
+        setGlobalSlots(b.slots);
+      } catch (e) {
+        if (e && e.status === 401) router.replace("/login");
+        else alert("โหลดข้อมูลไม่สำเร็จ: " + (e && e.message ? e.message : e));
+        return;
+      }
       api("/api/agencies").then(({ agencies: ag }) => setAgencies(ag)).catch(() => {}); // ครั้งแรกจะ seed จาก config + โค้ดที่พบในคิวให้อัตโนมัติ
-      setServices(a.services);
-      setSvcVersion(a.version ?? 0);
-      setGlobalSlots(b.slots);
       api("/api/config").then(({ daysAhead, upcoming, channels, retentionDays }) => {
         setDaysAheadVal(daysAhead);
         setDaysAheadOrig(daysAhead);

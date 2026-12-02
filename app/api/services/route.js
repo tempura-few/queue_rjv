@@ -14,9 +14,15 @@ const hasImg = (v) => isDataImg(v) || isPathImg(v);
 export async function GET(request) {
   await core.ensureInit();
   const version = Number(core.db.settings.svcVersion) || 0; // ฝั่งหลังบ้านส่งกลับตอน PUT กันบันทึกทับ
+  const strip = (v) => {
+    const hasImage = hasImg(v.image);
+    if (isDataImg(v.image)) { const { image, ...rest } = v; return { ...rest, hasImage }; } // ตัดเฉพาะ base64 (คง path)
+    return { ...v, hasImage };
+  };
+  const view = request.nextUrl.searchParams.get("view");
   // role ใช้ "authorize การดึงชุดเต็ม" เท่านั้น — NOT ใช้ filter การแสดงผล
   // ?view=admin: ชุดเต็มสำหรับหลังบ้าน (ทุกรวมตัวซ่อน + คง base64 ไว้แก้ไข) — ต้องมีสิทธิ์ services.manage
-  if (request.nextUrl.searchParams.get("view") === "admin") {
+  if (view === "admin") {
     const user = core.userFromRequest(request);
     if (!user || !core.can(user.role, "services.manage"))
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -27,13 +33,17 @@ export async function GET(request) {
     }));
     return NextResponse.json({ services: list, version });
   }
+  // ?view=staff: ชุดสำหรับเจ้าหน้าที่รับคิว (cs/sale/agency) — ครบทุกบริการรวมปิดจอง/ซ่อนหน้าบ้าน
+  // (หน้าเว็บกรอง active เองตอนรับคิว + ต้องเห็นชื่อบริการเก่าเพื่อกรองตาราง) — ล็อกอินแล้วดึงได้ ไม่ต้อง services.manage
+  // ตัด base64 (มีไว้แก้ไขในแท็บจัดการบริการของ admin เท่านั้น) คง path รูป + hasImage
+  if (view === "staff") {
+    const user = core.userFromRequest(request);
+    if (!user) return NextResponse.json({ error: "not signed in" }, { status: 401 });
+    const list = core.db.services.map((s) => ({ ...strip(s), items: Array.isArray(s.items) ? s.items.map(strip) : s.items }));
+    return NextResponse.json({ services: list, version });
+  }
   // ค่าเริ่มต้น = มุมมองผู้ป่วย (public ไม่ต้องล็อกอิน): กรองบริการปิดจอง (active=false) / ซ่อนหน้าบ้าน (frontHidden) + ตัด base64
   // ไม่ขึ้นกับ role — ใครเรียกก็ได้ชุดเดียวกัน (admin เปิดหน้าบ้านใน browser ที่ล็อกอินค้าง ก็เห็นเท่าที่ผู้ป่วยเห็น)
-  const strip = (v) => {
-    const hasImage = hasImg(v.image);
-    if (isDataImg(v.image)) { const { image, ...rest } = v; return { ...rest, hasImage }; } // ตัดเฉพาะ base64 (คง path)
-    return { ...v, hasImage };
-  };
   const list = core.db.services
     .filter((s) => s.active !== false && !s.frontHidden)
     .map((s) => ({ ...strip(s), items: Array.isArray(s.items) ? s.items.map(strip) : s.items }));
