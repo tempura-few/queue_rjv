@@ -821,7 +821,7 @@ export default function AdminPage() {
       const s = list.find((x) => x.id === m.id);
       if (!s) { alert("บริการนี้ถูกลบโดยผู้อื่นแล้ว — กรุณาปิดหน้าต่างแก้ไขแล้วตรวจทานรายการบริการใหม่"); setSvcModal(null); return; }
       Object.assign(s, { icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, nameMy, descMy, image, category, categoryEn, categoryMy, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode });
-      s.items = rows.map((r, idx) => ({ id: s.items[idx] ? s.items[idx].id : `${s.id}-it${idx}-${Date.now().toString(36)}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, nameMy: (r.nameMy || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, detailMy: (r.detailMy || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, prepMy: (r.prepMy || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) }));
+      s.items = rows.map((r, idx) => ({ id: s.items[idx] ? s.items[idx].id : `${s.id}-it${idx}-${Date.now().toString(36)}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, nameMy: (r.nameMy || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, detailMy: (r.detailMy || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, prepMy: (r.prepMy || "").trim() || undefined, price: Math.max(0, Math.trunc(Number(r.price)) || 0) }));
       if (mode !== "callback") {
         if (perDay) { s.slotsByDay = perDayObj; delete s.slots; }
         else { if (m.slotsWorking !== null) s.slots = [...m.slotsWorking]; else delete s.slots; delete s.slotsByDay; }
@@ -831,7 +831,7 @@ export default function AdminPage() {
       const id = "svc-" + Date.now().toString(36);
       list.push({
         id, icon, name: m.name.trim(), desc: m.desc.trim(), nameEn, descEn, nameMy, descMy, image, category, categoryEn, categoryMy, capacity: Math.min(99, Math.max(1, parseInt(m.cap, 10) || 4)), bookingMode: mode,
-        items: rows.map((r, idx) => ({ id: `${id}-${idx}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, nameMy: (r.nameMy || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, detailMy: (r.detailMy || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, prepMy: (r.prepMy || "").trim() || undefined, price: Math.max(0, parseInt(r.price, 10) || 0) })),
+        items: rows.map((r, idx) => ({ id: `${id}-${idx}`, name: r.name.trim(), nameEn: (r.nameEn || "").trim() || undefined, nameMy: (r.nameMy || "").trim() || undefined, image: (r.image || "").trim() || undefined, detail: (r.detail || "").trim() || undefined, detailEn: (r.detailEn || "").trim() || undefined, detailMy: (r.detailMy || "").trim() || undefined, prep: (r.prep || "").trim() || undefined, prepEn: (r.prepEn || "").trim() || undefined, prepMy: (r.prepMy || "").trim() || undefined, price: Math.max(0, Math.trunc(Number(r.price)) || 0) })),
         ...(mode !== "callback"
           ? (perDay
             ? { slotsByDay: perDayObj }
@@ -2519,6 +2519,12 @@ export default function AdminPage() {
                             onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => i === idx ? { ...x, nameMy: e.target.value } : x) })} />
                           <button type="button" className="btn-remove-item" title="ลบรายการนี้" onClick={() => setSvcModal({ ...svcModal, items: svcModal.items.filter((_, i) => i !== idx) })}>✕</button>
                         </div>
+                        <label className="si-price">
+                          ราคา (บาท)
+                          <input className="form-input" type="number" inputMode="numeric" min="0" max={Number.MAX_SAFE_INTEGER} step="1"
+                            value={it.price ?? ""}
+                            onChange={(e) => setSvcModal({ ...svcModal, items: svcModal.items.map((x, i) => (i === idx ? { ...x, price: e.target.value } : x)) })} />
+                        </label>
                         <div className="si-detail-row">
                           <textarea className="form-input si-detail" rows={2}
                             placeholder="รายละเอียด (ไทย) เช่น สิ่งที่ได้ · ระยะเวลา · เงื่อนไข"

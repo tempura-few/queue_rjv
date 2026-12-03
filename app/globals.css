@@ -1429,6 +1429,8 @@ table.booking-table { width: 100%; border-collapse: collapse; min-width: 760px; 
 /* บล็อกรายการย่อย: แถวหลัก (รูป/ชื่อ/EN/ลบ) + ช่องรายละเอียดเพิ่มเติม */
 .svc-item-block { margin-bottom: 12px; }
 .svc-item-block .svc-item-row { margin-bottom: 6px; }
+.si-price { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.si-price .form-input { width: 130px; }
 .si-detail {
   width: 100%;
   resize: vertical;
