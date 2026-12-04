@@ -1560,20 +1560,22 @@ select.date-input { cursor: pointer; }
 .copy-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
 /* ช่องตรวจสอบการจองด้วยรหัส (หน้าแรก) */
 .lookup-box {
-  display: inline-grid; grid-template-columns: auto minmax(0, 220px) auto;
-  align-items: center; gap: 8px; max-width: 100%; text-align: start;
-  background: rgba(255, 255, 255, 0.92); border-radius: 999px;
-  padding: 8px 8px 8px 16px; margin-top: 18px;
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 8px; width: min(100%, 560px); text-align: start;
+  background: rgba(255, 255, 255, 0.92); border-radius: 16px;
+  padding: 8px 16px; margin: 18px auto 0;
 }
+.lookup-fields { display: flex; flex: 1 1 380px; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .lookup-label { font-size: 0.85rem; font-weight: 700; color: var(--primary-dark); white-space: nowrap; }
 .lookup-input {
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
-  font-family: inherit; font-size: 0.9rem; width: 100%; min-width: 0; outline: none;
+  font-family: inherit; font-size: 0.9rem; flex: 1 1 240px; min-width: 0; outline: none;
 }
 .lookup-input:focus { border-color: var(--primary); }
+.lookup-box > button { flex: none; }
 @media (max-width: 560px) {
-  .lookup-box { grid-template-columns: minmax(0, 1fr) auto; border-radius: 16px; padding: 8px; }
-  .lookup-label { grid-column: 1 / -1; margin-inline-start: 8px; }
+  .lookup-box { padding: 8px; }
+  .lookup-label { margin-inline-start: 8px; }
 }
 .booking-change { text-align: center; }
 .code-box {

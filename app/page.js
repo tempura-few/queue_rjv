@@ -107,9 +107,11 @@ export default function HomePage() {
           </div>
           {/* กลับมาดูการจองอีกครั้งด้วยรหัส — เผื่อผู้จองปิด/รีเฟรชหน้าสำเร็จไปแล้ว */}
           <form className="lookup-box" onSubmit={checkBooking}>
-            <label className="lookup-label" htmlFor="booking-lookup"><IconSearch /> {L.lookupLabel}</label>
-            <input id="booking-lookup" className="lookup-input" value={lookup} onChange={(e) => setLookup(e.target.value)}
-              placeholder={L.lookupPh} />
+            <div className="lookup-fields">
+              <label className="lookup-label" htmlFor="booking-lookup"><IconSearch /> {L.lookupLabel}</label>
+              <input id="booking-lookup" className="lookup-input" value={lookup} onChange={(e) => setLookup(e.target.value)}
+                placeholder={L.lookupPh} />
+            </div>
             <button className="btn btn-primary btn-sm" type="submit">{L.lookupBtn}</button>
           </form>
         </div>
