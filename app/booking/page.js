@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader.js";
 import SiteFooter from "@/components/SiteFooter.js";
@@ -88,17 +88,16 @@ const T = {
     title: "จองคิว — " + CONFIG.hospitalName,
     stepsSlot: ["เลือกบริการ", "เลือกวัน–เวลา", "ข้อมูลผู้จอง"],
     stepsCallback: ["เลือกบริการ", "ข้อมูลผู้ขอ (รอ รพ. ติดต่อกลับ)"],
-    h1Callback: "ขอให้โรงพยาบาลติดต่อกลับ", h1Slot: "จองคิวล่วงหน้า",
+    h1Callback: "ขอให้โรงพยาบาลติดต่อกลับ", h1Slot: "บริการจองคิว/นัดหมาย",
     subCallback: "เลือกบริการ กรอกข้อมูลติดต่อ แล้วรอเจ้าหน้าที่โทรกลับนัดวัน–เวลาให้",
-    subSlot: "กรอกข้อมูล 3 ขั้นตอน ใช้เวลาไม่ถึง 1 นาที",
+    subSlot: "นัดหมายผ่านระบบออนไลน์ใน 3 ขั้นตอน โดยใช้เวลาไม่ถึง 1 นาที",
     s1h2: "เลือกบริการที่ต้องการ", s1hint: "กดการ์ดเพื่อดูรายละเอียด · กดปุ่ม \"เลือก\" เพื่อจองคิว", itemLabel: "รายการ",
     catAll: "ทั้งหมด", pkgCount: (n) => `รวม ${n} รายการ`, zoomHint: "ดูรูปใหญ่", select: "เลือก",
     moreItems: (n) => `+ อีก ${n} รายการ (กดดูรูปใหญ่)`, prepTitle: "การเตรียมตัวก่อนตรวจ", detailOpen: "ดูรายละเอียดการตรวจ", detailClose: "ซ่อนรายละเอียดการตรวจ",
-    s2h2: "เลือกวันและเวลา", s2hint: "เลือกวันที่สะดวก แล้วเลือกช่วงเวลาที่ยังว่าง", dateLabel: "เลือกวันนัด", selPkg: "แพ็กเกจที่เลือก",
-    datePicked: "วันที่เลือก: ", dateRange: "เลือกได้ตั้งแต่วันนี้จนถึงอีก ",
-    dateRangeSuffix: " วันข้างหน้า",
+    s2h2: "เลือกวันและเวลานัดหมาย", s2hint: "โปรดเลือกวันที่สะดวก จากนั้นเลือกช่วงเวลาที่เปิดให้จอง", dateLabel: "เลือกวันที่นัดหมาย", selPkg: "แพ็กเกจที่เลือก",
+    datePicked: "วันที่เลือก: ",
     openDaysHint: (d) => <>📅 บริการนี้เปิดให้บริการเฉพาะวัน <b>{d}</b> — วันอื่นจะเลือกในปฏิทินไม่ได้</>,
-    slotPrompt: "↑ เลือกวันที่ด้านบนก่อนนะครับ แล้วช่วงเวลาที่ว่างจะขึ้นมาให้เลือก",
+    slotPrompt: "โปรดเลือกวันที่นัดหมาย ระบบจะแสดงช่วงเวลาที่เปิดให้จองในวันดังกล่าว",
     full: "เต็ม", left: (n) => "เหลือ " + n + " ที่", summary: (svc, date, time) => `สรุป: ${svc} · ${date} เวลา ${time} น.`,
     errRange: (n) => "เลือกวันที่ในช่วงที่เปิดให้จองเท่านั้น (วันนี้ – อีก " + n + " วัน)",
     errDays: (d) => "บริการนี้เปิดให้จองเฉพาะวัน " + d + " เท่านั้น",
@@ -108,10 +107,11 @@ const T = {
     fName: "ชื่อ–นามสกุล / ชื่อรอง (ชาวต่างชาติใส่ชื่อตามหนังสือเดินทาง)", fNamePh: "เช่น สมหญิง ใจดี หรือ Aye Chan", fNameErr: "กรุณากรอกชื่อ",
     fContact: "ช่องทางการติดต่อ", fContactPh: "0812345678 / +959… หรือ name@email.com",
     fContactErr: "กรุณากรอกเบอร์โทรหรืออีเมลให้ถูกต้อง เช่น 0812345678, +959… หรือ name@email.com",
-    fContactHint: "ใส่เบอร์โทรหรืออีเมลก็ได้ — โรงพยาบาลจะใช้ช่องทางนี้ติดต่อยืนยัน/กลับหาท่าน",
-    fNote: "หมายเหตุ (ถ้ามี)", fNotePh: "เช่น ต้องการล่ามภาษาพม่า",
+    fContactHint: "โปรดระบุหมายเลขโทรศัพท์หรืออีเมลที่สามารถติดต่อได้ เพื่อให้โรงพยาบาลติดต่อกลับและยืนยันการนัดหมาย",
+    fNote: "รายละเอียดเพิ่มเติม (ถ้ามี)", fNotePh: "เช่น ต้องการล่ามภาษาพม่า",
+    fNoteHint: "ระบุข้อมูลเพิ่มเติมเกี่ยวกับการนัดหมาย",
     consent: <>ข้าพเจ้ายินยอมให้ทางโรงพยาบาลเก็บและใช้ข้อมูลข้างต้น เพื่อการจัดคิวรับบริการและการติดต่อยืนยันนัดเท่านั้น ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล (PDPA){" "}</>,
-    readMore: "อ่านต่อ", consentErr: "กรุณาติ๊กยินยอมการเก็บข้อมูลก่อนจอง",
+    readMore: "อ่านต่อ", consentErr: "โปรดทำเครื่องหมายในช่องแสดงความยินยอมก่อนส่งคำขอนัดหมาย",
     back: "← ย้อนกลับ", next: "ถัดไป", busy: "กำลังบันทึก…", confirm: "ยืนยันการจอง ✓", sendCb: "ส่งคำขอ ✓",
     pdpaTitle: "การคุ้มครองข้อมูลส่วนบุคคล (PDPA)", pdpaSub: "รายละเอียดการเก็บและใช้ข้อมูลของท่านในระบบจองคิวนี้", pdpaClose: "เข้าใจแล้ว ปิดหน้าต่าง",
     pdpa: [
@@ -129,15 +129,14 @@ const T = {
     stepsCallback: ["Choose service", "Your details (awaiting call back)"],
     h1Callback: "Request a call back", h1Slot: "Book an appointment",
     subCallback: "Choose a service and leave your contact details — our staff will call you back to arrange a date and time",
-    subSlot: "3 quick steps — takes less than a minute",
+    subSlot: "Book online in 3 steps in under a minute",
     s1h2: "Choose a service", s1hint: "Tap a card to view details · press \"Select\" to book", itemLabel: "Item",
     catAll: "All", pkgCount: (n) => `${n} items included`, zoomHint: "View larger", select: "Select",
     moreItems: (n) => `+ ${n} more items (tap to view)`, prepTitle: "Preparation", detailOpen: "View check details", detailClose: "Hide check details",
-    s2h2: "Choose date & time", s2hint: "Pick a convenient date, then choose an available time", dateLabel: "Appointment date", selPkg: "Selected package",
-    datePicked: "Selected: ", dateRange: "You can book from today up to ",
-    dateRangeSuffix: " days ahead",
+    s2h2: "Choose an appointment date and time", s2hint: "Choose a convenient date, then select an available time", dateLabel: "Appointment date", selPkg: "Selected package",
+    datePicked: "Selected: ",
     openDaysHint: (d) => <>📅 This service is available only on <b>{d}</b> — other days are disabled in the calendar</>,
-    slotPrompt: "↑ Pick a date above first — available times will appear here",
+    slotPrompt: "Select an appointment date to see the times available on that day",
     full: "Full", left: (n) => n + " left", summary: (svc, date, time) => `Summary: ${svc} · ${date} at ${time}`,
     errRange: (n) => "Please pick a date within the booking window (today – " + n + " days ahead)",
     errDays: (d) => "This service accepts bookings on " + d + " only",
@@ -147,10 +146,11 @@ const T = {
     fName: "Full name / nickname (foreigners: name as in passport)", fNamePh: "e.g. Somchai Jaidee or Aye Chan", fNameErr: "Please enter your name",
     fContact: "Contact", fContactPh: "0812345678 / +959… or name@email.com",
     fContactErr: "Please enter a valid phone number or email, e.g. 0812345678, +959… or name@email.com",
-    fContactHint: "Phone or email — the hospital will use it to confirm or reach you",
-    fNote: "Note (optional)", fNotePh: "e.g. need a Burmese interpreter",
+    fContactHint: "Enter a phone number or email address where the hospital can reach you to confirm your appointment",
+    fNote: "Additional details (optional)", fNotePh: "e.g. need a Burmese interpreter",
+    fNoteHint: "Share any additional information about your appointment",
     consent: <>I consent to the hospital collecting and using the information above solely for queue management and appointment confirmation, in accordance with the Personal Data Protection Act (PDPA).{" "}</>,
-    readMore: "Read more", consentErr: "Please tick the consent box before booking",
+    readMore: "Read more", consentErr: "Please tick the consent box before submitting your appointment request",
     back: "← Back", next: "Next", busy: "Saving…", confirm: "Confirm booking ✓", sendCb: "Send request ✓",
     pdpaTitle: "Personal Data Protection (PDPA)", pdpaSub: "How your data is collected and used in this booking system", pdpaClose: "I understand — close",
     pdpa: [
@@ -166,17 +166,16 @@ const T = {
     title: "စာရင်းသွင်းခြင်း — " + CONFIG.my.hospitalName,
     stepsSlot: ["ဝန်ဆောင်မှု ရွေးပါ", "ရက်စွဲ–အချိန်", "သင့်အချက်အလက်"],
     stepsCallback: ["ဝန်ဆောင်မှု ရွေးပါ", "သင့်အချက်အလက် (ပြန်ခေါ်ရန် စောင့်ဆိုင်း)"],
-    h1Callback: "ဆေးရုံမှ ပြန်ခေါ်ရန် တောင်းဆိုပါ", h1Slot: "ကြိုတင်အချိန်ယူပါ",
+    h1Callback: "ဆေးရုံမှ ပြန်ခေါ်ရန် တောင်းဆိုပါ", h1Slot: "ရက်ချိန်းယူရန်",
     subCallback: "ဝန်ဆောင်မှု ရွေးပြီး ဆက်သွယ်ရန် အချက်အလက် ဖြည့်ပါ — ဝန်ထမ်းမှ ပြန်ခေါ်၍ ရက်စွဲ–အချိန် သတ်မှတ်ပေးမည်",
-    subSlot: "အဆင့် ၃ ဆင့်ဖြင့် ဖြည့်ပါ — ၁ မိနစ်လည်း မကျော်ပါ",
+    subSlot: "အွန်လိုင်းမှ အဆင့် ၃ ဆင့်ဖြင့် ၁ မိနစ်မပြည့်မီ ရက်ချိန်းယူနိုင်ပါသည်",
     s1h2: "လိုအပ်သော ဝန်ဆောင်မှုကို ရွေးပါ", s1hint: "ကတ်ကို နှိပ်၍ အသေးစိတ်ကြည့်ပါ · \"ရွေးရန်\" ခလုတ်ဖြင့် စာရင်းသွင်းပါ", itemLabel: "အကြောင်းအရာ",
     catAll: "အားလုံး", pkgCount: (n) => `${n} များ ပါဝင်သည်`, zoomHint: "ပုံကြီးကြည့်ရန်", select: "ရွေးရန်",
     moreItems: (n) => `+ နောက်ထပ် ${n} များ`, prepTitle: "ပြင်ဆင်ရန်", detailOpen: "စစ်ဆေးမှုအသေးစိတ်ကို ကြည့်ရန်", detailClose: "ဝှက်ရန်",
-    s2h2: "ရက်စွဲနှင့် အချိန် ရွေးပါ", s2hint: "သင့်ကို အဆင်ပြေသော ရက်စွဲကို ရွေးပြီး ကျန်ရှိနေသော အချိန်ကို ရွေးပါ", dateLabel: "သွားရောက်မည့် ရက်စွဲ", selPkg: "ရွေးထားသော ပက်ကေ့ချ်",
-    datePicked: "ရွေးချယ်ထားသော ရက်စွဲ: ", dateRange: "ယနေ့မှစ၍ ",
-    dateRangeSuffix: " ရက်အတွင်း ရွေးနိုင်သည်",
+    s2h2: "ရက်ချိန်းရက်နှင့် အချိန်ကို ရွေးပါ", s2hint: "အဆင်ပြေသည့်ရက်ကို ရွေးပြီး ကြိုတင်စာရင်းသွင်းနိုင်သည့် အချိန်ကို ရွေးပါ", dateLabel: "ရက်ချိန်းရက်ကို ရွေးပါ", selPkg: "ရွေးထားသော ပက်ကေ့ချ်",
+    datePicked: "ရွေးချယ်ထားသော ရက်စွဲ: ",
     openDaysHint: (d) => <>📅 ဤဝန်ဆောင်မှုသည် <b>{d}</b> သာ ဖွင့်ပေးသည် — အခြားရက်များကို ပြက္ခဒိန်တွင် ရွေး၍ မရပါ</>,
-    slotPrompt: "↑ အထက်တွင် ရက်စွဲကို အရင်ရွေးပါ — ကျန်ရှိသော အချိန်များ ဤနေရာတွင် ပေါ်လာမည်",
+    slotPrompt: "ရက်ချိန်းရက်ကို ရွေးပါ။ ထိုနေ့အတွက် စာရင်းသွင်းနိုင်သည့် အချိန်များကို ပြသပေးပါမည်",
     full: "ပြည့်နေပါပြီ", left: (n) => n + " နေရာ ကျန်သည်", summary: (svc, date, time) => `အနှစ်ချုပ်: ${svc} · ${date} · ${time} နာရီ`,
     errRange: (n) => "စာရင်းသွင်းနိုင်သော ကာလအတွင်းရှိ ရက်စွဲကိုသာ ရွေးပါ (ယနေ့ – နောက်ထပ် " + n + " ရက်)",
     errDays: (d) => "ဤဝန်ဆောင်မှုသည် " + d + " သာ စာရင်းပေးနိုင်သည်",
@@ -186,10 +185,11 @@ const T = {
     fName: "အမည် (နိုင်ငံခြားသားများ — ပါစပေါ့ပေါ်ရှိ အမည်အတိုင်း ဖြည့်ပါ)", fNamePh: "ဥပမာ Aye Chan သို့ မော်ဝင်း", fNameErr: "ကျေးဇူးပြု၍ အမည်ကို ဖြည့်ပါ",
     fContact: "ဆက်သွယ်ရန်", fContactPh: "0812345678 / +959… သို့ name@email.com",
     fContactErr: "ဖုန်းနံပါတ် သို့မဟုတ် အီးမေးလ် မှန်ကန်စွာ ရိုက်ထည့်ပါ — ဥပမာ 0812345678, +959… သို့ name@email.com",
-    fContactHint: "ဖုန်း သို့မဟုတ် အီးမေးလ် — ဆေးရုံမှ ဤနေရာဖြင့် အတည်ပြု/ပြန်ဆက်သွယ်ပါမည်",
-    fNote: "မှတ်ချက် (ရှိလျှင်)", fNotePh: "ဥပမာ မြန်မာစကားပြန် လိုအပ်သည်",
+    fContactHint: "ဆေးရုံမှ ပြန်လည်ဆက်သွယ်၍ ရက်ချိန်းအတည်ပြုနိုင်ရန် ဆက်သွယ်၍ရသည့် ဖုန်းနံပါတ် သို့မဟုတ် အီးမေးလ်ကို ဖြည့်ပါ",
+    fNote: "ထပ်ဆောင်းအချက်အလက် (ရှိလျှင်)", fNotePh: "ဥပမာ မြန်မာစကားပြန် လိုအပ်သည်",
+    fNoteHint: "ရက်ချိန်းနှင့်ပတ်သက်သည့် ထပ်ဆောင်းအချက်အလက်ကို ဖြည့်ပါ",
     consent: <>ကျွန်ုပ်သည် အထက်ပါ အချက်အလက်များကို အမှတ်စဉ် စီမံခန့်ခွဲမှုနှင့် ရက်ချိန်းအတည်ပြုခြင်းအတွက်သာ ဆေးရုံမှ စုဆောင်း အသုံးပြုခွင့်ပြုသည် — ပုဂ္ဂလိကအချက်အလက် ကာကွယ်ရေး ဥပဒေ (PDPA) အရ{" "}</>,
-    readMore: "ပိုမိုဖတ်ရှိရန်", consentErr: "ကျေးဇူးပြု၍ သဘောတူညီမှုကို ရွေးချယ်ပါ",
+    readMore: "ပိုမိုဖတ်ရှိရန်", consentErr: "ရက်ချိန်းတောင်းဆိုချက် မပို့မီ သဘောတူညီမှုအကွက်ကို အမှန်ခြစ်ပါ",
     back: "← နောက်သို့", next: "ရှေ့သို့", busy: "သိမ်းဆည်းနေသည်…", confirm: "စာရင်းသွင်းမှု အတည်ပြုပါ ✓", sendCb: "တောင်းဆိုမှု ပို့ပါ ✓",
     pdpaTitle: "ပုဂ္ဂလိကအချက်အလက် ကာကွယ်ရေး (PDPA)", pdpaSub: "ဤစာရင်းသွင်းမှုစနစ်တွင် သင့်အချက်အလက်ကို မည်သို့ စုဆောင်း၍ အသုံးပြုသည်ကို ဖော်ပြထားသည်", pdpaClose: "နားလည်ပါပြီ — ပိတ်ပါ",
     pdpa: [
@@ -249,6 +249,7 @@ export default function BookingPage() {
   const [dateISO, setDateISO] = useState("");
   const [time, setTime] = useState(null);
   const [availability, setAvailability] = useState({});
+  const availabilityRequest = useRef(0);
   // ฟอร์มขั้นตอน 3
   const [form, setForm] = useState({ name: "", contact: "", note: "", consent: false });
   const [touched, setTouched] = useState({});
@@ -349,28 +350,34 @@ export default function BookingPage() {
 
   function pickService(id) {
     const s = services.find((x) => x.id === id);
+    availabilityRequest.current++;
     setServiceId(id);
     setItemId(s.items && s.items.length ? s.items[0].id : null); // บริการไม่มีรายการย่อย (optional) — ข้ามไปเลย
     setDateISO(""); setTime(null); setAvailability({});
   }
   // คลิกเช็กลิสต์รายการในการ์ด — เลือกรายการนั้น (ถ้าเปลี่ยนบริการด้วยให้รีเซ็ตวัน/เวลาเหมือน pickService)
   function pickItem(sid, iid) {
-    if (sid !== serviceId) { setDateISO(""); setTime(null); setAvailability({}); }
+    if (sid !== serviceId) {
+      availabilityRequest.current++;
+      setDateISO(""); setTime(null); setAvailability({});
+    }
     setServiceId(sid);
     setItemId(iid);
   }
 
   async function pickDate(iso) {
+    const request = ++availabilityRequest.current;
     setTime(null);
+    setAvailability({});
     const min = toISO(new Date());
     const max = toISO(new Date(Date.now() + daysAheadCfg * 864e5));
     if (!iso || iso < min || iso > max) {
-      setDateISO(""); setAvailability({});
+      setDateISO("");
       if (iso) showErr(L.errRange(daysAheadCfg));
       return;
     }
     if (!openDays.includes(new Date(iso + "T00:00:00").getDay())) {
-      setDateISO(""); setAvailability({});
+      setDateISO("");
       showErr(L.errDays(dayList()));
       return;
     }
@@ -378,8 +385,12 @@ export default function BookingPage() {
     setDateISO(iso);
     try {
       const { slots } = await api(`/api/availability?service=${serviceId}&date=${iso}`);
-      setAvailability(Object.fromEntries(slots.map((x) => [x.time, x.remaining])));
-    } catch (e) { showErr(e.message); }
+      if (request === availabilityRequest.current) {
+        setAvailability(Object.fromEntries(slots.map((x) => [x.time, x.remaining])));
+      }
+    } catch (e) {
+      if (request === availabilityRequest.current) showErr(e.message);
+    }
   }
 
   // ช่องทางติดต่อช่องเดียว — ผู้ป่วยใส่เบอร์หรืออีเมลก็ได้ ตรวจฟอร์แมตรวมกัน แล้วแยกเก็บให้ถูกฟิลด์ตอนส่ง
@@ -545,7 +556,7 @@ export default function BookingPage() {
                 size="medium"
                 sx={{ width: 240 }}
               />
-              <span className="hint">{dateISO ? L.datePicked + fmtFull(dateISO, lang) : L.dateRange + daysAheadCfg + L.dateRangeSuffix}</span>
+              {dateISO && <span className="hint">{L.datePicked + fmtFull(dateISO, lang)}</span>}
             </div>
             {openDays.length < 7 && (
               <p className="hint" style={{ margin: "0 0 10px" }}>{L.openDaysHint(dayList())}</p>
@@ -589,16 +600,17 @@ export default function BookingPage() {
               </div>
               <div className="form-field full">
                 <label htmlFor="fNote">{L.fNote}</label>
-                <input className="form-input" id="fNote" type="text" placeholder={L.fNotePh} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+                <span className="hint" id="fNoteHint">{L.fNoteHint}</span>
+                <input className="form-input" id="fNote" type="text" aria-describedby="fNoteHint" placeholder={L.fNotePh} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
               </div>
               <div className={"form-field full" + (touched.consent && !form.consent ? " invalid" : "")}>
                 <label className="consent-box">
-                  <input type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
+                  <input type="checkbox" aria-required="true" aria-describedby={form.consent ? undefined : "consentHint"} checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
                   <span>{L.consent}
                     <button type="button" className="pdpa-link" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowPdpa(true); }}>{L.readMore}</button>
                   </span>
                 </label>
-                <span className="err">{L.consentErr}</span>
+                {!form.consent && <span id="consentHint" className={touched.consent ? "err" : "hint"}>{L.consentErr}</span>}
               </div>
             </div>
           </section>

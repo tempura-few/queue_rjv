@@ -12,7 +12,7 @@ export async function GET(request) {
   const date = sp.get("date");
   const from = sp.get("from");
   const to = sp.get("to");
-  const service = sp.get("service");
+  const serviceIds = new Set(sp.getAll("service").filter((id) => id && id !== "all"));
   const agency = sp.get("agency");
   const channel = sp.get("channel");
   const source = sp.get("source");
@@ -36,7 +36,7 @@ export async function GET(request) {
   if (channel && channel !== "all") list = list.filter((b) => (channel === "none" ? !b.channel : b.channel === channel)); // กรองตามช่องทางผู้ป่วย (none = ไม่ระบุ)
   if (source && source !== "all") list = list.filter((b) => b.source === source); // กรองตามแหล่งจอง (Website/Online/ตัวแทน/รอนัดหมาย)
   if (core.isAgency(user)) list = list.filter((b) => b.agencyCode === user.agencyCode); // บัญชีตัวแทน: บังคับเห็นเฉพาะคิวของตัวเองเสมอไม่สนพารามิเตอร์
-  if (service && service !== "all") list = list.filter((b) => b.serviceId === service);
+  if (serviceIds.size) list = list.filter((b) => serviceIds.has(b.serviceId));
   const status = sp.get("status");
   if (status && status !== "all") list = list.filter((b) => b.status === status);
   list = [...list].sort((a, b2) => (a.date + a.time).localeCompare(b2.date + b2.time));

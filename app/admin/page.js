@@ -75,6 +75,48 @@ function Modal({ show, children, onClose, wide }) {
   );
 }
 
+function QueueServiceFilter({ services, selectedIds, onChange }) {
+  const detailsRef = useRef(null);
+  const selectedName = services.find((service) => service.id === selectedIds[0])?.name;
+  const summary = selectedIds.length === 0 ? "ทุกบริการ"
+    : selectedIds.length === 1 && selectedName ? selectedName : `เลือก ${selectedIds.length} บริการ`;
+  useEffect(() => {
+    const details = detailsRef.current;
+    function closeOutside(event) {
+      if (!details.contains(event.target)) details.open = false;
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+
+  return (
+    <details ref={detailsRef} className="queue-service-filter"
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !e.currentTarget.open) return;
+        e.currentTarget.open = false;
+        e.currentTarget.querySelector("summary").focus();
+      }}>
+      <summary className="date-input" aria-label={`กรองบริการ: ${summary}`}>{summary}</summary>
+      <div className="queue-service-options" role="group" aria-label="เลือกบริการ">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange([])}>ล้างตัวกรองบริการ</button>
+        {services.map((service) => (
+          <label key={service.id}>
+            <input type="checkbox" checked={selectedIds.includes(service.id)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                onChange((ids) => checked ? [...ids, service.id] : ids.filter((id) => id !== service.id));
+              }} />
+            {service.name}
+          </label>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export default function AdminPage() {
   const router = useRouter();
   const [me, setMe] = useState(null);
@@ -90,6 +132,7 @@ export default function AdminPage() {
     to: toISO(new Date(Date.now() + 6 * 864e5)),
   });
   const [serviceFilter, setServiceFilter] = useState("all");
+  const [queueServiceIds, setQueueServiceIds] = useState([]);
   const [statusFilter, setStatusFilter] = useState("all"); // กรองสถานะในตารางคิวรายวัน
   const [agencyFilter, setAgencyFilter] = useState("all"); // กรองตามตัวแทน (ใช้ร่วมกับตัวกรองวันที่/บริการ/สถานะได้)
   const [channelFilter, setChannelFilter] = useState("all"); // กรองตามช่องทางผู้ป่วย (master data) — none = ไม่ระบุ
@@ -159,6 +202,7 @@ export default function AdminPage() {
   // โมดัลสร้างบัญชีให้ตัวแทนเดิม (ปุ่ม 🔑) — {code, name, password}
   const [genAcct, setGenAcct] = useState(null);
   const impFileRef = useRef(null);
+  const queueRequest = useRef(0);
 
   const svc = useCallback((id) => getService(services, id) || { icon: "❓", name: "บริการที่ถูกลบ", items: [] }, [services]);
 
@@ -282,8 +326,9 @@ export default function AdminPage() {
   }, [router]);
 
   const fetchQueuePage = useCallback(async (page, size, filters) => {
+    const request = ++queueRequest.current;
     // กรองบางส่วนที่ผู้เรียกส่งมา (เช่นหลังบันทึก walk-in อยากกระโดดไปดูวันนั้น) ยังคงค่าตัวกรองอื่นจาก state เดิม
-    const f = Object.assign({ mode: dateF.mode, date: dateF.date, from: dateF.from, to: dateF.to, service: serviceFilter, status: statusFilter, agency: agencyFilter, channel: channelFilter, source: sourceFilter, q: qSearch }, filters || {});
+    const f = Object.assign({ mode: dateF.mode, date: dateF.date, from: dateF.from, to: dateF.to, services: queueServiceIds, status: statusFilter, agency: agencyFilter, channel: channelFilter, source: sourceFilter, q: qSearch }, filters || {});
     const params = new URLSearchParams();
     if (f.q) params.set("q", f.q);
     else if (f.mode === "all") { /* ทุกวัน — ไม่ส่งเงื่อนไขวันที่ */ }
@@ -291,7 +336,7 @@ export default function AdminPage() {
       if (f.from) params.set("from", f.from);
       if (f.to) params.set("to", f.to);
     } else if (f.date) params.set("date", f.date);
-    if (f.service !== "all" && f.service) params.set("service", f.service);
+    for (const id of f.services) params.append("service", id);
     if (f.status && f.status !== "all") params.set("status", f.status);
     if (f.agency && f.agency !== "all") params.set("agency", f.agency);
     if (f.channel && f.channel !== "all") params.set("channel", f.channel);
@@ -300,14 +345,18 @@ export default function AdminPage() {
     let rows, stats, pagination, agencyCodes;
     try {
       ({ bookings: rows, stats, pagination, agencyCodes } = await api("/api/bookings?" + params));
-    } catch (e) { handleLoadError(e); return; }
+    } catch (e) {
+      if (request === queueRequest.current) handleLoadError(e);
+      return;
+    }
+    if (request !== queueRequest.current) return;
     if (Array.isArray(agencyCodes)) setAgencyCodesLive(agencyCodes);
     const total = pagination ? pagination.total : (stats ? stats.total : rows.length);
     const totalPages = pagination ? pagination.totalPages : Math.max(1, Math.ceil(total / size));
     const p = Math.min(page, totalPages);
     if (!rows.length && page > totalPages) return fetchQueuePage(totalPages, size, filters);
     setQueue((v) => ({ rows, stats, page: p, size, total }));
-  }, [dateF, serviceFilter, statusFilter, agencyFilter, channelFilter, sourceFilter, qSearch, handleLoadError]);
+  }, [dateF, queueServiceIds, statusFilter, agencyFilter, channelFilter, sourceFilter, qSearch, handleLoadError]);
 
   const fetchUpcomingPage = useCallback(async (page, size, service) => {
     const params = new URLSearchParams();
@@ -412,7 +461,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (!bootedRef.current) return;
     fetchQueuePage(1, queue.size);
-  }, [dateF, serviceFilter, statusFilter, agencyFilter, channelFilter, sourceFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dateF, queueServiceIds, statusFilter, agencyFilter, channelFilter, sourceFilter]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!bootedRef.current) return;
     fetchUpcomingPage(1, upcoming.size);
@@ -560,7 +609,7 @@ export default function AdminPage() {
       const day = w.date || toISO(new Date());
       setDateF((v) => ({ ...v, mode: "single", date: day }));
       setQSearch("");
-      fetchQueuePage(1, queue.size, { mode: "single", date: day, service: serviceFilter, q: "" });
+      fetchQueuePage(1, queue.size, { mode: "single", date: day, q: "" });
       loadReports();
       alert("บันทึกคิวแล้ว: " + r.code + " (คิวที่ " + r.qno + ")");
       // ถ้าจองจากคำขอรอนัดหมาย — ทำเครื่องหมายคำขอนั้นว่านัดแล้ว
@@ -640,7 +689,7 @@ export default function AdminPage() {
       setBatch(null);
       setDateF((v) => ({ ...v, mode: "single", date: b.date }));
       setQSearch("");
-      fetchQueuePage(1, queue.size, { mode: "single", date: b.date, service: serviceFilter, q: "" });
+      fetchQueuePage(1, queue.size, { mode: "single", date: b.date, q: "" });
       loadReports();
       alert(`บันทึก ${r.count} คิวจากตัวแทน ${(isAg ? me.agencyCode : b.agency.trim().toUpperCase())} เรียบร้อย`);
     } catch (err) { alert(err.message); }
@@ -667,7 +716,7 @@ export default function AdminPage() {
       const r = await api("/api/agency-import", { method: "POST", body: JSON.stringify({ agencyCode: isAg ? undefined : imp.agency.trim(), rows: okRows }) });
       setImp(null);
       if (impFileRef.current) impFileRef.current.value = "";
-      if (r.firstDate) { setDateF((v) => ({ ...v, mode: "single", date: r.firstDate })); setQSearch(""); fetchQueuePage(1, queue.size, { mode: "single", date: r.firstDate, service: serviceFilter, q: "" }); }
+      if (r.firstDate) { setDateF((v) => ({ ...v, mode: "single", date: r.firstDate })); setQSearch(""); fetchQueuePage(1, queue.size, { mode: "single", date: r.firstDate, q: "" }); }
       else fetchQueuePage(queue.page, queue.size);
       loadReports();
       let msg = `นำเข้าสำเร็จ ${r.count} คิวจากตัวแทน ${(isAg ? me.agencyCode : imp.agency.trim().toUpperCase())}`;
@@ -682,16 +731,16 @@ export default function AdminPage() {
   // ---------- ส่งออก CSV (admin เท่านั้น — PDPA) ผ่าน fetch + blob แนบ httpOnly cookie อัตโนมัติ ----------
   async function exportCsv() {
     try {
-      const qs = (dateF.mode === "range"
+      const qs = new URLSearchParams(dateF.mode === "range"
         ? `?from=${encodeURIComponent(dateF.from || "")}&to=${encodeURIComponent(dateF.to || "")}`
         : dateF.mode === "all" ? "?all=1"
-        : `?date=${encodeURIComponent(dateF.date || "")}`)
-        + (serviceFilter !== "all" ? `&service=${encodeURIComponent(serviceFilter)}` : "")
-        + (statusFilter !== "all" ? `&status=${encodeURIComponent(statusFilter)}` : "")
-        + (agencyFilter !== "all" ? `&agency=${encodeURIComponent(agencyFilter)}` : "")
-        + (channelFilter !== "all" ? `&channel=${encodeURIComponent(channelFilter)}` : "")
-        + (sourceFilter !== "all" ? `&source=${encodeURIComponent(sourceFilter)}` : "");
-      const res = await fetch("/api/export.csv" + qs, { credentials: "same-origin" });
+        : `?date=${encodeURIComponent(dateF.date || "")}`);
+      for (const id of queueServiceIds) qs.append("service", id);
+      if (statusFilter !== "all") qs.set("status", statusFilter);
+      if (agencyFilter !== "all") qs.set("agency", agencyFilter);
+      if (channelFilter !== "all") qs.set("channel", channelFilter);
+      if (sourceFilter !== "all") qs.set("source", sourceFilter);
+      const res = await fetch("/api/export.csv?" + qs, { credentials: "same-origin" });
       if (res.status === 403) { alert("ส่งออกไฟล์ได้เฉพาะผู้ดูแลระบบ (admin) — PDPA จำกัดการนำข้อมูลผู้ป่วยออกนอกระบบ"); return; }
       if (!res.ok) { alert("ส่งออกไม่สำเร็จ (HTTP " + res.status + ")"); return; }
       const blob = await res.blob();
@@ -1181,10 +1230,7 @@ export default function AdminPage() {
               ) : (
                 <span className="range-sep" style={{ padding: "0 4px" }}>แสดงคิวทุกวัน</span>
               )}
-              <select className="date-input" value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)}>
-                <option value="all">ทุกบริการ</option>
-                {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              <QueueServiceFilter services={services} selectedIds={queueServiceIds} onChange={setQueueServiceIds} />
               <select className="date-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="all">ทุกสถานะ</option>
                 <option value="pending">รอยืนยัน</option>

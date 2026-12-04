@@ -30,7 +30,7 @@ export default function SiteHeader({ activePage, me, onLogout }) {
                 <button type="button" className={"lang-btn" + (lang === "en" ? " on" : "")} onClick={() => setLang("en")}>EN</button>
                 <button type="button" className={"lang-btn" + (lang === "my" ? " on" : "")} onClick={() => setLang("my")}>မြန်မာ</button>
               </span>
-              <Link className="nav-link" href="/login">{lang === "th" ? "หน้าเจ้าหน้าที่" : C.staffPage}</Link>
+              <Link className="nav-link" href="/login">{lang === "th" ? (activePage === "home" ? "สำหรับเจ้าหน้าที่" : "หน้าเจ้าหน้าที่") : C.staffPage}</Link>
             </>
           )}
         </nav>

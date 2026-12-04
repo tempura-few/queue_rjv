@@ -247,34 +247,6 @@ a { color: inherit; text-decoration: none; }
 .svc-media-fallback { display: grid; place-items: center; height: 160px; font-size: 2.8em; line-height: 1; opacity: 0.9; }
 
 /* ---------- ขั้นตอน (หน้าแรก) ---------- */
-.steps-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 18px;
-  padding-bottom: 48px;
-}
-.step-card {
-  background: var(--card);
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  padding: 20px;
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-}
-.step-num {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--primary);
-  color: #fff;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-}
-.step-card h4 { margin: 2px 0 4px; color: var(--ink); }
-.step-card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
 /* ---------- Footer ---------- */
 .site-footer {
@@ -829,6 +801,28 @@ a { color: inherit; text-decoration: none; }
   border-radius: 10px;
   background: #fff;
 }
+.queue-service-filter { position: relative; }
+.queue-service-filter summary { cursor: pointer; }
+.queue-service-options {
+  position: absolute;
+  z-index: 10;
+  inset-inline-start: 0;
+  top: calc(100% + 4px);
+  width: max-content;
+  max-width: min(300px, 78vw);
+  max-height: 50vh;
+  overflow: auto;
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+}
+.queue-service-options label { display: flex; align-items: center; gap: 8px; padding: 6px; cursor: pointer; }
+.queue-service-options .btn { justify-self: start; }
 
 .stat-grid {
   display: grid;
@@ -1566,16 +1560,22 @@ select.date-input { cursor: pointer; }
 .copy-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
 /* ช่องตรวจสอบการจองด้วยรหัส (หน้าแรก) */
 .lookup-box {
-  display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  display: inline-grid; grid-template-columns: auto minmax(0, 220px) auto;
+  align-items: center; gap: 8px; max-width: 100%; text-align: start;
   background: rgba(255, 255, 255, 0.92); border-radius: 999px;
   padding: 8px 8px 8px 16px; margin-top: 18px;
 }
 .lookup-label { font-size: 0.85rem; font-weight: 700; color: var(--primary-dark); white-space: nowrap; }
 .lookup-input {
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
-  font-family: inherit; font-size: 0.9rem; min-width: 220px; outline: none;
+  font-family: inherit; font-size: 0.9rem; width: 100%; min-width: 0; outline: none;
 }
 .lookup-input:focus { border-color: var(--primary); }
+@media (max-width: 560px) {
+  .lookup-box { grid-template-columns: minmax(0, 1fr) auto; border-radius: 16px; padding: 8px; }
+  .lookup-label { grid-column: 1 / -1; margin-inline-start: 8px; }
+}
+.booking-change { text-align: center; }
 .code-box {
   background: var(--primary-soft, #e0f2f1); border-radius: 16px; padding: 22px;
   display: flex; flex-direction: column; gap: 6px; align-items: center; margin-top: 14px;

@@ -15,7 +15,7 @@ export async function GET(request) {
   const date = sp.get("date");
   const from = sp.get("from");
   const to = sp.get("to");
-  const service = sp.get("service");
+  const serviceIds = new Set(sp.getAll("service").filter((id) => id && id !== "all"));
   const status = sp.get("status");
   const agency = sp.get("agency");
   const channel = sp.get("channel");
@@ -26,7 +26,7 @@ export async function GET(request) {
     : (from || to)
       ? core.db.bookings.filter((b) => (!from || b.date >= from) && (!to || b.date <= to))
       : core.db.bookings.filter((b) => b.date === (date || core.todayISO()));
-  if (service && service !== "all") rows = rows.filter((b) => b.serviceId === service);
+  if (serviceIds.size) rows = rows.filter((b) => serviceIds.has(b.serviceId));
   if (status && status !== "all") rows = rows.filter((b) => b.status === status);
   if (agency && agency !== "all") rows = rows.filter((b) => b.agencyCode === agency);
   if (channel && channel !== "all") rows = rows.filter((b) => (channel === "none" ? !b.channel : b.channel === channel));
