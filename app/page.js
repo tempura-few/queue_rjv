@@ -71,14 +71,12 @@ export default function HomePage() {
   const [lookup, setLookup] = useState("");
   const [lightbox, setLightbox] = useState(null); // {src, name, detail} — รูปที่เปิดดูแบบเต็มจอ
 
-  // Lightbox: กด ESC เพื่อปิด + ล็อก scroll ของ body ขณะเปิดรูปใหญ่
+  // ล็อก scroll ของ body ขณะเปิดรูปใหญ่
   useEffect(() => {
     if (!lightbox) return;
-    const onKey = (e) => { if (e.key === "Escape") setLightbox(null); };
-    window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prevOverflow; };
+    return () => { document.body.style.overflow = prevOverflow; };
   }, [lightbox]);
 
   function checkBooking(e) {
@@ -148,12 +146,11 @@ export default function HomePage() {
         </div>
       </main>
 
-      {/* Lightbox — กดปุ่มแว่นขยายบนรูปบริการเพื่อเปิดดูภาพใหญ่เต็มจอ (ปิด: คลิกนอก / ESC / ปุ่ม ✕) */}
+      {/* Lightbox — กดปุ่มแว่นขยายบนรูปบริการเพื่อเปิดดูภาพใหญ่เต็มจอ (ปิดด้วยปุ่ม ✕) */}
       {lightbox && (
-        <div className="lightbox-overlay" role="dialog" aria-modal="true" aria-label={L.zoomHint}
-          onClick={(e) => { if (e.target === e.currentTarget) setLightbox(null); }}>
+        <div className="lightbox-overlay" role="dialog" aria-modal="true" aria-label={L.zoomHint}>
           <button type="button" className="lightbox-close" aria-label="Close" onClick={() => setLightbox(null)}>✕</button>
-          <div className="lightbox-box" onClick={(e) => e.stopPropagation()}>
+          <div className="lightbox-box">
             <img src={lightbox.src} alt={lightbox.name || ""} />
             {(lightbox.name || lightbox.detail) && (
               <div className="lightbox-info">

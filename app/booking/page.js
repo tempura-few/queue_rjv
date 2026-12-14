@@ -270,14 +270,12 @@ export default function BookingPage() {
     document.title = L.title;
   }, [lang]);
 
-  // Lightbox: กด ESC เพื่อปิด + ล็อก scroll ของ body ขณะเปิดรูปใหญ่
+  // ล็อก scroll ของ body ขณะเปิดรูปใหญ่
   useEffect(() => {
     if (!lightbox) return;
-    const onKey = (e) => { if (e.key === "Escape") setLightbox(null); };
-    window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prevOverflow; };
+    return () => { document.body.style.overflow = prevOverflow; };
   }, [lightbox]);
 
   useEffect(() => {
@@ -625,12 +623,11 @@ export default function BookingPage() {
         )}
       </main>
 
-      {/* Lightbox — กดปุ่มแว่นขยายบนรูปเพื่อเปิดดูภาพใหญ่เต็มจอ + รายละเอียด (ปิด: คลิกนอก / ESC / ปุ่ม ✕) */}
+      {/* Lightbox — กดปุ่มแว่นขยายบนรูปเพื่อเปิดดูภาพใหญ่เต็มจอ + รายละเอียด (ปิดด้วยปุ่ม ✕) */}
       {lightbox && (
-        <div className="lightbox-overlay" role="dialog" aria-modal="true" aria-label={L.zoomHint}
-          onClick={(e) => { if (e.target === e.currentTarget) setLightbox(null); }}>
+        <div className="lightbox-overlay" role="dialog" aria-modal="true" aria-label={L.zoomHint}>
           <button type="button" className="lightbox-close" aria-label={L.pdpaClose} onClick={() => setLightbox(null)}>✕</button>
-          <div className="lightbox-box" onClick={(e) => e.stopPropagation()}>
+          <div className="lightbox-box">
             <img src={lightbox.src} alt={lightbox.name || ""} />
             {(lightbox.name || lightbox.detail) && (
               <div className="lightbox-info">
@@ -644,7 +641,7 @@ export default function BookingPage() {
 
       {/* popup รายละเอียดการคุ้มครองข้อมูลส่วนบุคคล — ครบองค์ประกอบการแจ้งตาม PDPA มาตรา 23 */}
       {showPdpa && (
-        <div className="modal-overlay show" onClick={(e) => { if (e.target === e.currentTarget) setShowPdpa(false); }}>
+        <div className="modal-overlay show">
           <div className="modal-box pdpa-modal">
             <h2><IconLock /> {L.pdpaTitle}</h2>
             <p className="hint">{L.pdpaSub}</p>

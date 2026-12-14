@@ -66,10 +66,10 @@ function Pager({ view, kind, onPage, onSize }) {
   );
 }
 
-function Modal({ show, children, onClose, wide }) {
+function Modal({ show, children, wide }) {
   if (!show) return null;
   return (
-    <div className={"modal-overlay" + (show ? " show" : "")} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-overlay show">
       <div className={"modal-box" + (wide ? " modal-wide" : "")}>{children}</div>
     </div>
   );
@@ -1054,20 +1054,25 @@ export default function AdminPage() {
       times: [], err: "", busy: false,
     });
   }
-  async function enterCallResched() {
-    setCallResult((r) => r && { ...r, mode: "resched", err: "" });
-    try {
-      const { slots } = await api(`/api/availability?service=${callResult.serviceId}&date=${callResult.date}`);
-      setCallResult((r) => r && { ...r, times: slots, time: r.date === r.origDate ? r.origTime : "" });
-    } catch (e) { setCallResult((r) => r && { ...r, err: e.message }); }
-  }
   async function callReschedFill(date) {
-    setCallResult((r) => r && { ...r, date, err: "" });
+    const slotsRequest = Symbol();
+    setCallResult((r) => {
+      if (!r) return r;
+      const next = { ...r, mode: "resched", date, slotsRequest, err: "" };
+      if (date === r.date) return next;
+      return { ...next, times: [], time: date === r.origDate ? r.origTime : "" };
+    });
     if (!date) return;
     try {
       const { slots } = await api(`/api/availability?service=${callResult.serviceId}&date=${date}`);
-      setCallResult((r) => r && { ...r, times: slots, time: date === r.origDate ? r.origTime : "" });
-    } catch (e) { setCallResult((r) => r && { ...r, err: e.message }); }
+      setCallResult((r) => {
+        if (r?.slotsRequest !== slotsRequest || r.mode !== "resched") return r;
+        const time = slots.some((slot) => slot.time === r.time) ? r.time : "";
+        return { ...r, times: slots, time };
+      });
+    } catch (e) {
+      setCallResult((r) => r?.slotsRequest === slotsRequest && r.mode === "resched" ? { ...r, err: e.message } : r);
+    }
   }
   async function submitCallResult(kind) {
     const m = callResult;
@@ -2025,7 +2030,7 @@ export default function AdminPage() {
       {/* โมดัลตัวแทนจองคิวลูกค้าเอง (role agency) — เคารพความจุ ผูกรหัสตัวแทนจากบัญชีอัตโนมัติ */}
 
       {/* โมดัลรับคิว walk-in — จอกว้าง 2 คอลัมน์ (ชื่อ/หมายเหตุ เต็มแถว) เพื่อลดความสูงต้องเลื่อน */}
-      <Modal show={!!walkin} onClose={() => setWalkin(null)} wide>
+      <Modal show={!!walkin} wide>
         {walkin && (
           <>
             <h2><IconWalkin /> จองคิว / รับคิวหน้าเคาน์เตอร์</h2>
@@ -2096,7 +2101,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลรับคิวเป็นชุด */}
-      <Modal show={!!batch} onClose={() => setBatch(null)} wide>
+      <Modal show={!!batch} wide>
         {batch && (
           <>
             <h2><IconBox /> รับคิวเป็นชุดจากตัวแทน</h2>
@@ -2184,7 +2189,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลนำเข้าไฟล์ Excel/CSV */}
-      <Modal show={!!imp} onClose={() => setImp(null)} wide>
+      <Modal show={!!imp} wide>
         {imp && (
           <>
             <h2><IconImport /> นำเข้าคิวจากไฟล์ Excel / CSV (ตัวแทน)</h2>
@@ -2252,7 +2257,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลเลื่อนนัด */}
-      <Modal show={!!resched} onClose={() => setResched(null)} wide>
+      <Modal show={!!resched} wide>
         {resched && (
           <>
             <h2><IconCalendar /> เลื่อนนัด</h2>
@@ -2280,7 +2285,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลนัดเวลาให้คำขอรอนัดหมาย — โทรแล้วตกลงเวลาแน่นอน บันทึกที่คำขอเลย ไม่ต้องสร้างคิวใหม่ */}
-      <Modal show={!!cbSched} onClose={() => setCbSched(null)} wide>
+      <Modal show={!!cbSched} wide>
         {cbSched && (
           <form onSubmit={submitCbSched} noValidate>
             <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}><IconCalendar /> นัดเวลาให้คำขอรอนัดหมาย</h2>
@@ -2310,7 +2315,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลผลการโทร — กด "โทรแล้ว" ในแท็บนัดที่กำลังจะถึง แล้วเลือกว่าตกลงกันยังไง */}
-      <Modal show={!!callResult} onClose={() => { if (!(callResult && callResult.busy)) setCallResult(null); }} wide={!!callResult && callResult.mode === "resched"}>
+      <Modal show={!!callResult} wide={!!callResult && callResult.mode === "resched"}>
         {callResult && callResult.mode !== "resched" && (
           <>
             <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}>📞 ผลการโทรเป็นยังไงบ้าง</h2>
@@ -2320,7 +2325,7 @@ export default function AdminPage() {
                 <span className="co-ico"><IconCheck /></span>
                 <span><b>ยืนยันมาตามนัด</b><span className="co-sub">เปลี่ยนสถานะเป็น "ยืนยันแล้ว"</span></span>
               </button>
-              <button type="button" className="call-opt" disabled={callResult.busy} onClick={enterCallResched}>
+              <button type="button" className="call-opt" disabled={callResult.busy} onClick={() => callReschedFill(callResult.date)}>
                 <span className="co-ico"><IconCalendar /></span>
                 <span><b>เลื่อนนัด</b><span className="co-sub">เลือกวันที่–เวลาใหม่ให้ผู้ป่วย</span></span>
               </button>
@@ -2344,21 +2349,23 @@ export default function AdminPage() {
             <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}><IconCalendar /> เลื่อนนัดหลังโทรแล้ว</h2>
             <p className="hint" style={{ margin: "0 0 14px" }}>{callResult.info}</p>
             <div className="form-grid">
-              {itemSelect(callResult.serviceId, callResult.itemId, (id) => setCallResult({ ...callResult, itemId: id }))}
+              {itemSelect(callResult.serviceId, callResult.itemId, (id) => setCallResult((r) => ({ ...r, itemId: id })))}
               <div className="form-field"><label>วันที่ใหม่ *</label>
                 <ThDatePicker label="เลือกวันที่ใหม่" value={callResult.date} onChange={callReschedFill} shouldDisableDate={dayDisabled(callResult.serviceId)} sx={{ width: "100%" }} />
               </div>
               <div className="form-field full"><label>เวลาใหม่ *</label>
-                <select className="form-select" value={callResult.time} onChange={(e) => setCallResult({ ...callResult, time: e.target.value })}>
-                  {callResult.times.length
-                    ? callResult.times.map((x) => <option key={x.time} value={x.time}>{x.time} (เหลือ {x.remaining} ที่)</option>)
-                    : <option value="">— เลือกวันที่ก่อน —</option>}
+                <select className="form-select" value={callResult.time} onChange={(e) => {
+                  const time = e.target.value;
+                  setCallResult((r) => ({ ...r, time }));
+                }}>
+                  <option value="" disabled>— {callResult.date ? "เลือกเวลา" : "เลือกวันที่ก่อน"} —</option>
+                  {callResult.times.map((x) => <option key={x.time} value={x.time}>{x.time} (เหลือ {x.remaining} ที่)</option>)}
                 </select>
                 {callResult.err && <span className="err" style={{ display: "block" }}>{callResult.err}</span>}
               </div>
             </div>
             <div className="modal-actions">
-              <button className="btn btn-ghost btn-sm" type="button" disabled={callResult.busy} onClick={() => setCallResult({ ...callResult, mode: "", err: "" })}>← กลับ</button>
+              <button className="btn btn-ghost btn-sm" type="button" disabled={callResult.busy} onClick={() => setCallResult((r) => ({ ...r, mode: "", err: "" }))}>← กลับ</button>
               <button className="btn btn-primary btn-sm" type="submit" disabled={callResult.busy}>บันทึกการเลื่อน ✓</button>
             </div>
           </form>
@@ -2366,7 +2373,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลเพิ่ม/แก้ไขบริการ */}
-      <Modal show={!!svcModal} onClose={() => setSvcModal(null)} wide>
+      <Modal show={!!svcModal} wide>
         {svcModal && (
           <>
             <h2>{svcModal.id ? <><IconPencil /> แก้ไขบริการ</> : <><IconPlus /> เพิ่มบริการใหม่</>}</h2>
@@ -2609,7 +2616,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* popup รายละเอียดผู้จอง — คลิกแถวในตารางคิวรายวัน (นอกคอลัมน์ "จัดการ") */}
-      <Modal show={!!detail} onClose={() => setDetail(null)}>
+      <Modal show={!!detail}>
         {detail && (() => {
           const s = svc(detail.serviceId);
           const item = (s.items || []).find((i) => i.id === detail.itemId);
@@ -2678,7 +2685,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* popup เจาะดูที่นั่งรายช่วงเวลาของวันที่คลิกในปฏิทินว่าง — ใช้ข้อมูลชุดเดียวกับชิปในช่องวัน (จาก /api/calendar) */}
-      <Modal show={!!calDay} onClose={() => setCalDay(null)}>
+      <Modal show={!!calDay}>
         {calDay && calData && (() => {
           const day = calData.days[calDay] || {};
           const svcList = calSvc === "all" ? calData.services : calData.services.filter((s) => s.id === calSvc);
@@ -2724,7 +2731,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลสร้างบัญชีให้ตัวแทนเดิม (ปุ่ม 🔑 ในตาราง) — ตั้งรหัสผ่านเองได้ เว้นว่างให้ระบบสุ่ม */}
-      <Modal show={!!genAcct} onClose={() => setGenAcct(null)}>
+      <Modal show={!!genAcct}>
         {genAcct && (
           <>
             <h2><IconKey /> สร้างบัญชีตัวแทน</h2>
@@ -2745,7 +2752,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลแสดงบัญชีที่เพิ่งสร้างให้ตัวแทน — รหัสผ่านแสดงครั้งเดียว ปิดแล้วดูไม่ได้อีก */}
-      <Modal show={!!creds} onClose={() => setCreds(null)}>
+      <Modal show={!!creds}>
         {creds && (() => {
           const copyAll = async () => {
             const text = creds.map((c) => `ตัวแทน ${c.code}\nผู้ใช้: ${c.username}\nรหัสผ่าน: ${c.password}`).join("\n\n");
@@ -2780,7 +2787,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลเพิ่ม/แก้ไขตัวแทน (master data) */}
-      <Modal show={!!agencyModal} onClose={() => setAgencyModal(null)}>
+      <Modal show={!!agencyModal}>
         {agencyModal && (
           <>
             <h2>{agencyModal.id ? <><IconPencil /> แก้ไขตัวแทน</> : <><IconPlus /> เพิ่มตัวแทน</>}</h2>
@@ -2820,7 +2827,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* โมดัลเพิ่ม/แก้ไขผู้ใช้ (admin) */}
-      <Modal show={!!userModal} onClose={() => setUserModal(null)}>
+      <Modal show={!!userModal}>
         {userModal && (
           <>
             <h2>{userModal.id ? <><IconPencil /> แก้ไขผู้ใช้</> : <><IconPlus /> เพิ่มผู้ใช้ใหม่</>}</h2>
@@ -2869,7 +2876,7 @@ export default function AdminPage() {
       </Modal>
 
       {/* ยืนยันก่อนเอาค่าตั้งใหม่ไปใช้จริง — แสดงเทียบค่าเดิม → ค่าใหม่ทุกฟิลด์ที่เปลี่ยน */}
-      <Modal show={!!confirmSet} onClose={() => setConfirmSet(null)}>
+      <Modal show={!!confirmSet}>
         {confirmSet && (
           <>
             <h2 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--ink)" }}>{confirmSet.title}</h2>

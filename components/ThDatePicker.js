@@ -28,12 +28,13 @@ const theme = createTheme({
 });
 
 // value/onChange ใช้รูปแบบเดียวกับ input type="date" เดิม คือสตริง "YYYY-MM-DD" (หรือ "" / null)
-export default function ThDatePicker({ value, onChange, label, minDate, maxDate, size = "small", sx, ...rest }) {
+export default function ThDatePicker({ value, onChange, label, minDate, maxDate, size = "small", sx, slotProps, ...rest }) {
   const isMobile = useMediaQuery("(max-width: 640px)");
   const [lang] = useLang(); // ผู้ป่วยสลับเป็น EN/MY ได้ — ปฏิทินเปลี่ยน locale ตาม (หลังบ้านคงไทย)
   // date-fns ไม่มี locale ภาษาพม่า — โหมด MY ใช้ปฏิทินภาษาอังกฤษแทน (เลือกวันที่เป็นตัวเลข dd/MM/yyyy เหมือนเดิม)
   const locale = lang === "th" ? th : enUS;
   const Picker = isMobile ? MobileDatePicker : DesktopDatePicker;
+  const pickerSlotProps = slotProps ?? { textField: { size, sx: { width: 175, ...sx } } };
   return (
     <ThemeProvider theme={theme}>
       <LocalizationProvider
@@ -48,7 +49,11 @@ export default function ThDatePicker({ value, onChange, label, minDate, maxDate,
           format="dd/MM/yyyy"
           minDate={minDate}
           maxDate={maxDate}
-          slotProps={{ textField: { size, sx: { width: 175, ...sx } } }}
+          slotProps={isMobile ? {
+            ...pickerSlotProps,
+            // ปิดด้วยปุ่มในปฏิทินมือถือ โดยไม่ปิดเมื่อแตะพื้นหลังหรือกด Esc
+            dialog: { ...pickerSlotProps.dialog, onClose: () => {} },
+          } : pickerSlotProps}
           {...rest}
         />
       </LocalizationProvider>
