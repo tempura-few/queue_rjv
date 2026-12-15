@@ -1294,7 +1294,7 @@ export default function AdminPage() {
                       <thead><tr>
                         <th>#</th>
                         {(q || dateF.mode === "all") && <th>วันที่</th>}
-                        <th>เวลา</th><th>จองเมื่อ</th><th>คิวที่</th><th>ผู้จอง</th><th>ช่องทาง</th><th>บริการ</th><th>หมายเหตุ</th><th>สถานะ</th>{!isAg && <th>จัดการ</th>}
+                        <th>เวลา</th><th>คิวที่</th><th>ผู้จอง</th><th>ช่องทาง</th><th>บริการ</th><th>หมายเหตุ</th><th>สถานะ</th><th>จองเมื่อ</th>{!isAg && <th>จัดการ</th>}
                       </tr></thead>
                       <tbody>
                         {queue.rows.map((b, idx) => {
@@ -1312,12 +1312,6 @@ export default function AdminPage() {
                                 </td>
                               )}
                               <td className="td-time">{b.time || "—"}</td>
-                              {/* วันที่ "ทำการจอง" (สร้างรายการ) — คนละอย่างกับวันที่นัดด้านบน */}
-                              <td className="td-time">
-                                {b.createdAt
-                                  ? (() => { const cd = toISO(new Date(b.createdAt)); return <>{fmtDateShort(cd)}<span className="td-sub">{fmtDayShort(cd)} · {new Date(b.createdAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</span></>; })()
-                                  : "—"}
-                              </td>
                               <td className="td-qno"><b>{b.qno}</b></td>
                               {/* PDPA: เบอร์/อีเมลแสดงแบบปิดบัง — กด 👁 เพื่อเปิดดูค่าเต็ม (server บันทึก audit ทุกครั้ง) */}
                               <td className="td-name"><b><IconUser /> {b.name}</b><span>{[phoneShow(b) && phoneShow(b) !== "-" ? phoneShow(b) : null, emailShow(b) ? "✉ " + emailShow(b) : null, b.code].filter(Boolean).join(" · ")} <RevealBtn b={b} /></span></td>
@@ -1325,6 +1319,12 @@ export default function AdminPage() {
                               <td><SvcIcon icon={s.icon} /> {s.name}<span className="td-sub">{item ? item.name : ""}</span></td>
                               <td>{noteCell(b.note)}</td>
                               <td><span className={"badge " + meta.cls}>{meta.label}</span></td>
+                              {/* วันที่ "ทำการจอง" (สร้างรายการ) — คนละอย่างกับวันที่นัดด้านบน */}
+                              <td className="td-time">
+                                {b.createdAt
+                                  ? (() => { const cd = toISO(new Date(b.createdAt)); return <>{fmtDateShort(cd)}<span className="td-sub">{fmtDayShort(cd)} · {new Date(b.createdAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</span></>; })()
+                                  : "—"}
+                              </td>
                               {!isAg && (
                               <td onClick={(e) => e.stopPropagation()}><div className="row-actions">
                                 {b.status === "pending" && <button className="btn-confirm" onClick={() => rowAction(b.code, "confirmed")}>ยืนยัน</button>}
